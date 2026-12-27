@@ -1160,8 +1160,10 @@ renderer.domElement.addEventListener('wheel', (e) => {
 
 minimapCanvas.addEventListener('click', (e) => {
   const rect = minimapCanvas.getBoundingClientRect();
-  const tx = ((e.clientX - rect.left) / rect.width) * 470 - 235;
-  const ty = 138 - ((e.clientY - rect.top) / rect.height) * 276;
+  const u = isForceLandscape ? (e.clientY - rect.top) / rect.height : (e.clientX - rect.left) / rect.width;
+  const v = isForceLandscape ? 1 - (e.clientX - rect.left) / rect.width : (e.clientY - rect.top) / rect.height;
+  const tx = u * 470 - 235;
+  const ty = 138 - v * 276;
   const safe = cameraMode === 'fly' ? { x: tx, y: ty } : resolveCollisions(tx, ty, 0.8);
   teleportTo(safe.x, safe.y, null, '地图点击位置', cameraMode === 'fly' ? Math.max(12, player.z) : null);
 });
