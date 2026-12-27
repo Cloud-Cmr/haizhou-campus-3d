@@ -1,0 +1,2362 @@
+[
+  {
+    "x": 16.2,
+    "y": -114.6,
+    "z": 0.04,
+    "h": 5.2,
+    "xy": 1.081,
+    "yaw": 0.083,
+    "species": "maple",
+    "proto": "island_tree_02"
+  },
+  {
+    "x": 16.2,
+    "y": -122.4,
+    "z": 0.04,
+    "h": 5.01,
+    "xy": 1.096,
+    "yaw": 5.934,
+    "species": "maple",
+    "proto": "island_tree_02"
+  },
+  {
+    "x": 23.0,
+    "y": -114.6,
+    "z": 0.04,
+    "h": 7.45,
+    "xy": 0.849,
+    "yaw": 0.737,
+    "species": "ginkgo",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 29.8,
+    "y": -114.6,
+    "z": 0.04,
+    "h": 8.37,
+    "xy": 1.022,
+    "yaw": 2.242,
+    "species": "cedar",
+    "proto": "pine_sapling_small"
+  },
+  {
+    "x": 29.8,
+    "y": -122.4,
+    "z": 0.04,
+    "h": 6.51,
+    "xy": 1.074,
+    "yaw": 6.179,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 43.4,
+    "y": -122.4,
+    "z": 0.04,
+    "h": 4.46,
+    "xy": 1.119,
+    "yaw": 5.798,
+    "species": "maple",
+    "proto": "island_tree_02"
+  },
+  {
+    "x": 98.35,
+    "y": -114.6,
+    "z": 0.04,
+    "h": 5.05,
+    "xy": 1.084,
+    "yaw": 3.854,
+    "species": "maple",
+    "proto": "island_tree_02"
+  },
+  {
+    "x": 98.35,
+    "y": -122.4,
+    "z": 0.04,
+    "h": 4.95,
+    "xy": 0.978,
+    "yaw": 2.74,
+    "species": "maple",
+    "proto": "island_tree_02"
+  },
+  {
+    "x": 104.45,
+    "y": -114.6,
+    "z": 0.04,
+    "h": 7.76,
+    "xy": 0.93,
+    "yaw": 4.302,
+    "species": "ginkgo",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 110.55,
+    "y": -114.6,
+    "z": 0.04,
+    "h": 8.0,
+    "xy": 1.03,
+    "yaw": 6.28,
+    "species": "cedar",
+    "proto": "pine_sapling_small"
+  },
+  {
+    "x": 110.55,
+    "y": -122.4,
+    "z": 0.04,
+    "h": 6.82,
+    "xy": 1.086,
+    "yaw": 2.27,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 122.75,
+    "y": -122.4,
+    "z": 0.04,
+    "h": 4.81,
+    "xy": 1.015,
+    "yaw": 4.623,
+    "species": "maple",
+    "proto": "island_tree_02"
+  },
+  {
+    "x": 128.85,
+    "y": -114.6,
+    "z": 0.04,
+    "h": 5.06,
+    "xy": 1.016,
+    "yaw": 2.884,
+    "species": "maple",
+    "proto": "island_tree_02"
+  },
+  {
+    "x": 134.95,
+    "y": -114.6,
+    "z": 0.04,
+    "h": 7.58,
+    "xy": 0.917,
+    "yaw": 5.561,
+    "species": "ginkgo",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 134.95,
+    "y": -122.4,
+    "z": 0.04,
+    "h": 6.73,
+    "xy": 1.036,
+    "yaw": 0.02,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 39.5,
+    "y": -91.0,
+    "z": 0.04,
+    "h": 7.98,
+    "xy": 0.892,
+    "yaw": 0.756,
+    "species": "ginkgo",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 41.5,
+    "y": -78.0,
+    "z": 0.04,
+    "h": 8.0,
+    "xy": 1.166,
+    "yaw": 0.366,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 39.5,
+    "y": -64.0,
+    "z": 0.04,
+    "h": 4.66,
+    "xy": 1.072,
+    "yaw": 3.586,
+    "species": "maple",
+    "proto": "island_tree_02"
+  },
+  {
+    "x": 41.5,
+    "y": -55.0,
+    "z": 0.04,
+    "h": 8.36,
+    "xy": 1.136,
+    "yaw": 1.336,
+    "species": "cedar",
+    "proto": "pine_sapling_small"
+  },
+  {
+    "x": 95.5,
+    "y": -91.0,
+    "z": 0.04,
+    "h": 7.41,
+    "xy": 0.948,
+    "yaw": 1.069,
+    "species": "ginkgo",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 94.0,
+    "y": -78.0,
+    "z": 0.04,
+    "h": 5.27,
+    "xy": 1.022,
+    "yaw": 4.898,
+    "species": "maple",
+    "proto": "island_tree_02"
+  },
+  {
+    "x": 95.5,
+    "y": -64.0,
+    "z": 0.04,
+    "h": 6.5,
+    "xy": 1.04,
+    "yaw": 1.574,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 94.0,
+    "y": -55.0,
+    "z": 0.04,
+    "h": 7.69,
+    "xy": 1.139,
+    "yaw": 2.691,
+    "species": "cedar",
+    "proto": "pine_sapling_small"
+  },
+  {
+    "x": 44.0,
+    "y": -20.5,
+    "z": 0.04,
+    "h": 4.83,
+    "xy": 1.085,
+    "yaw": 3.201,
+    "species": "sakura",
+    "proto": "searsia_lucida"
+  },
+  {
+    "x": 51.0,
+    "y": -20.5,
+    "z": 0.04,
+    "h": 4.8,
+    "xy": 1.096,
+    "yaw": 0.586,
+    "species": "sakura",
+    "proto": "searsia_lucida"
+  },
+  {
+    "x": 84.0,
+    "y": -20.5,
+    "z": 0.04,
+    "h": 5.11,
+    "xy": 1.015,
+    "yaw": 0.947,
+    "species": "sakura",
+    "proto": "searsia_lucida"
+  },
+  {
+    "x": 91.0,
+    "y": -20.5,
+    "z": 0.04,
+    "h": 4.85,
+    "xy": 1.066,
+    "yaw": 4.833,
+    "species": "sakura",
+    "proto": "searsia_lucida"
+  },
+  {
+    "x": 98.0,
+    "y": -20.5,
+    "z": 0.04,
+    "h": 4.38,
+    "xy": 1.098,
+    "yaw": 0.277,
+    "species": "sakura",
+    "proto": "searsia_lucida"
+  },
+  {
+    "x": 39.0,
+    "y": 44.0,
+    "z": 0.04,
+    "h": 10.7,
+    "xy": 0.875,
+    "yaw": 6.114,
+    "species": "metasequoia",
+    "proto": "fir_sapling"
+  },
+  {
+    "x": 48.0,
+    "y": 52.0,
+    "z": 0.04,
+    "h": 12.24,
+    "xy": 0.888,
+    "yaw": 2.566,
+    "species": "metasequoia",
+    "proto": "fir_sapling"
+  },
+  {
+    "x": 78.0,
+    "y": 52.0,
+    "z": 0.04,
+    "h": 10.53,
+    "xy": 0.819,
+    "yaw": 0.927,
+    "species": "metasequoia",
+    "proto": "fir_sapling"
+  },
+  {
+    "x": 87.0,
+    "y": 36.0,
+    "z": 0.04,
+    "h": 10.25,
+    "xy": 0.833,
+    "yaw": 4.932,
+    "species": "metasequoia",
+    "proto": "fir_sapling"
+  },
+  {
+    "x": 74.0,
+    "y": 29.0,
+    "z": 0.04,
+    "h": 4.45,
+    "xy": 0.978,
+    "yaw": 5.518,
+    "species": "maple",
+    "proto": "island_tree_02"
+  },
+  {
+    "x": 69.5,
+    "y": 29.8,
+    "z": 0.04,
+    "h": 4.59,
+    "xy": 1.007,
+    "yaw": 6.074,
+    "species": "maple",
+    "proto": "island_tree_02"
+  },
+  {
+    "x": 70.5,
+    "y": 34.0,
+    "z": 0.04,
+    "h": 6.85,
+    "xy": 0.859,
+    "yaw": 4.059,
+    "species": "ginkgo",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 45.0,
+    "y": 25.0,
+    "z": 0.04,
+    "h": 7.56,
+    "xy": 0.883,
+    "yaw": 6.047,
+    "species": "ginkgo",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 36.0,
+    "y": 20.0,
+    "z": 0.04,
+    "h": 8.25,
+    "xy": 1.107,
+    "yaw": 3.753,
+    "species": "cedar",
+    "proto": "pine_sapling_small"
+  },
+  {
+    "x": 88.0,
+    "y": 22.0,
+    "z": 0.04,
+    "h": 4.74,
+    "xy": 1.102,
+    "yaw": 3.566,
+    "species": "maple",
+    "proto": "island_tree_02"
+  },
+  {
+    "x": 92.0,
+    "y": 42.0,
+    "z": 0.04,
+    "h": 7.56,
+    "xy": 1.111,
+    "yaw": 0.262,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 52.0,
+    "y": 54.0,
+    "z": 0.04,
+    "h": 7.86,
+    "xy": 0.932,
+    "yaw": 1.752,
+    "species": "ginkgo",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 114.0,
+    "y": 34.0,
+    "z": 0.04,
+    "h": 7.2,
+    "xy": 0.923,
+    "yaw": 4.374,
+    "species": "ginkgo",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 124.0,
+    "y": 38.0,
+    "z": 0.04,
+    "h": 4.8,
+    "xy": 1.05,
+    "yaw": 4.013,
+    "species": "maple",
+    "proto": "island_tree_02"
+  },
+  {
+    "x": 130.0,
+    "y": 28.0,
+    "z": 0.04,
+    "h": 8.02,
+    "xy": 1.055,
+    "yaw": 3.73,
+    "species": "cedar",
+    "proto": "pine_sapling_small"
+  },
+  {
+    "x": 118.0,
+    "y": 22.0,
+    "z": 0.04,
+    "h": 5.21,
+    "xy": 0.997,
+    "yaw": 4.747,
+    "species": "sakura",
+    "proto": "searsia_lucida"
+  },
+  {
+    "x": -12.0,
+    "y": -13.0,
+    "z": 0.04,
+    "h": 7.08,
+    "xy": 0.937,
+    "yaw": 2.114,
+    "species": "ginkgo",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -20.0,
+    "y": 30.3,
+    "z": 0.04,
+    "h": 7.29,
+    "xy": 0.881,
+    "yaw": 0.018,
+    "species": "ginkgo",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -18.0,
+    "y": 16.7,
+    "z": 0.04,
+    "h": 6.26,
+    "xy": 1.099,
+    "yaw": 3.693,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -10.0,
+    "y": 30.3,
+    "z": 0.04,
+    "h": 8.12,
+    "xy": 0.918,
+    "yaw": 6.011,
+    "species": "ginkgo",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -8.0,
+    "y": 16.7,
+    "z": 0.04,
+    "h": 5.09,
+    "xy": 1.094,
+    "yaw": 1.337,
+    "species": "maple",
+    "proto": "island_tree_02"
+  },
+  {
+    "x": 0.0,
+    "y": 30.3,
+    "z": 0.04,
+    "h": 7.26,
+    "xy": 0.894,
+    "yaw": 3.126,
+    "species": "ginkgo",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 2.0,
+    "y": 16.7,
+    "z": 0.04,
+    "h": 6.28,
+    "xy": 1.103,
+    "yaw": 4.37,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 10.0,
+    "y": 30.3,
+    "z": 0.04,
+    "h": 7.77,
+    "xy": 0.872,
+    "yaw": 1.468,
+    "species": "ginkgo",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 12.0,
+    "y": 16.7,
+    "z": 0.04,
+    "h": 6.48,
+    "xy": 1.131,
+    "yaw": 0.475,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 17.0,
+    "y": 30.3,
+    "z": 0.04,
+    "h": 7.66,
+    "xy": 1.175,
+    "yaw": 4.999,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 19.0,
+    "y": 16.7,
+    "z": 0.04,
+    "h": 6.94,
+    "xy": 1.032,
+    "yaw": 5.082,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -20.0,
+    "y": 70.8,
+    "z": 0.04,
+    "h": 7.02,
+    "xy": 0.931,
+    "yaw": 1.783,
+    "species": "ginkgo",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -18.0,
+    "y": 57.2,
+    "z": 0.04,
+    "h": 7.22,
+    "xy": 1.037,
+    "yaw": 5.011,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -10.0,
+    "y": 70.8,
+    "z": 0.04,
+    "h": 7.03,
+    "xy": 0.916,
+    "yaw": 6.039,
+    "species": "ginkgo",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -8.0,
+    "y": 57.2,
+    "z": 0.04,
+    "h": 4.55,
+    "xy": 1.02,
+    "yaw": 5.127,
+    "species": "maple",
+    "proto": "island_tree_02"
+  },
+  {
+    "x": 0.0,
+    "y": 70.8,
+    "z": 0.04,
+    "h": 7.5,
+    "xy": 0.959,
+    "yaw": 1.569,
+    "species": "ginkgo",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 2.0,
+    "y": 57.2,
+    "z": 0.04,
+    "h": 6.51,
+    "xy": 1.12,
+    "yaw": 5.16,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 10.0,
+    "y": 70.8,
+    "z": 0.04,
+    "h": 7.84,
+    "xy": 0.921,
+    "yaw": 4.375,
+    "species": "ginkgo",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 12.0,
+    "y": 57.2,
+    "z": 0.04,
+    "h": 6.33,
+    "xy": 1.053,
+    "yaw": 6.091,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 17.0,
+    "y": 70.8,
+    "z": 0.04,
+    "h": 7.25,
+    "xy": 1.036,
+    "yaw": 4.339,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 19.0,
+    "y": 57.2,
+    "z": 0.04,
+    "h": 6.34,
+    "xy": 1.172,
+    "yaw": 0.171,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -72.0,
+    "y": 1.5,
+    "z": 0.04,
+    "h": 7.03,
+    "xy": 0.911,
+    "yaw": 3.077,
+    "species": "ginkgo",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -72.0,
+    "y": 9.5,
+    "z": 0.04,
+    "h": 6.26,
+    "xy": 1.026,
+    "yaw": 5.762,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -66.0,
+    "y": 13.5,
+    "z": 0.04,
+    "h": 4.62,
+    "xy": 1.115,
+    "yaw": 4.855,
+    "species": "maple",
+    "proto": "island_tree_02"
+  },
+  {
+    "x": -48.0,
+    "y": 14.5,
+    "z": 0.04,
+    "h": 6.34,
+    "xy": 0.941,
+    "yaw": 4.111,
+    "species": "ginkgo",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -66.0,
+    "y": -3.5,
+    "z": 0.04,
+    "h": 7.05,
+    "xy": 1.103,
+    "yaw": 2.642,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -50.0,
+    "y": -3.5,
+    "z": 0.04,
+    "h": 5.34,
+    "xy": 1.067,
+    "yaw": 4.542,
+    "species": "sakura",
+    "proto": "searsia_lucida"
+  },
+  {
+    "x": -34.0,
+    "y": -3.5,
+    "z": 0.04,
+    "h": 7.04,
+    "xy": 0.945,
+    "yaw": 2.429,
+    "species": "ginkgo",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -70.0,
+    "y": 36.5,
+    "z": 0.04,
+    "h": 6.73,
+    "xy": 0.866,
+    "yaw": 2.874,
+    "species": "ginkgo",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -70.0,
+    "y": 52.5,
+    "z": 0.04,
+    "h": 6.91,
+    "xy": 0.953,
+    "yaw": 3.457,
+    "species": "ginkgo",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -61.0,
+    "y": 36.5,
+    "z": 0.04,
+    "h": 6.87,
+    "xy": 0.894,
+    "yaw": 4.062,
+    "species": "ginkgo",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -61.0,
+    "y": 52.5,
+    "z": 0.04,
+    "h": 7.2,
+    "xy": 1.046,
+    "yaw": 0.387,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -52.0,
+    "y": 36.5,
+    "z": 0.04,
+    "h": 7.28,
+    "xy": 0.88,
+    "yaw": 1.535,
+    "species": "ginkgo",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -52.0,
+    "y": 52.5,
+    "z": 0.04,
+    "h": 7.23,
+    "xy": 0.862,
+    "yaw": 4.023,
+    "species": "ginkgo",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -43.0,
+    "y": 36.5,
+    "z": 0.04,
+    "h": 6.87,
+    "xy": 0.918,
+    "yaw": 1.676,
+    "species": "ginkgo",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -43.0,
+    "y": 52.5,
+    "z": 0.04,
+    "h": 6.34,
+    "xy": 1.061,
+    "yaw": 1.045,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -34.0,
+    "y": 36.5,
+    "z": 0.04,
+    "h": 6.39,
+    "xy": 0.95,
+    "yaw": 3.556,
+    "species": "ginkgo",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -34.0,
+    "y": 52.5,
+    "z": 0.04,
+    "h": 7.34,
+    "xy": 0.842,
+    "yaw": 3.39,
+    "species": "ginkgo",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -70.0,
+    "y": 44.5,
+    "z": 0.04,
+    "h": 7.01,
+    "xy": 1.176,
+    "yaw": 1.959,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -52.0,
+    "y": 44.5,
+    "z": 0.04,
+    "h": 4.6,
+    "xy": 0.981,
+    "yaw": 2.337,
+    "species": "maple",
+    "proto": "island_tree_02"
+  },
+  {
+    "x": -34.0,
+    "y": 44.5,
+    "z": 0.04,
+    "h": 6.68,
+    "xy": 1.166,
+    "yaw": 0.308,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -71.0,
+    "y": 78.0,
+    "z": 0.04,
+    "h": 6.98,
+    "xy": 0.85,
+    "yaw": 5.384,
+    "species": "ginkgo",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -62.0,
+    "y": 78.0,
+    "z": 0.04,
+    "h": 7.38,
+    "xy": 1.166,
+    "yaw": 5.911,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -53.0,
+    "y": 78.0,
+    "z": 0.04,
+    "h": 4.7,
+    "xy": 1.046,
+    "yaw": 1.277,
+    "species": "maple",
+    "proto": "island_tree_02"
+  },
+  {
+    "x": -71.0,
+    "y": 88.0,
+    "z": 0.04,
+    "h": 7.87,
+    "xy": 1.009,
+    "yaw": 1.214,
+    "species": "cedar",
+    "proto": "pine_sapling_small"
+  },
+  {
+    "x": -62.0,
+    "y": 88.0,
+    "z": 0.04,
+    "h": 5.3,
+    "xy": 1.03,
+    "yaw": 0.314,
+    "species": "sakura",
+    "proto": "searsia_lucida"
+  },
+  {
+    "x": -53.0,
+    "y": 88.0,
+    "z": 0.04,
+    "h": 6.43,
+    "xy": 0.931,
+    "yaw": 2.011,
+    "species": "ginkgo",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 154.0,
+    "y": 24.0,
+    "z": 0.04,
+    "h": 6.68,
+    "xy": 0.941,
+    "yaw": 5.265,
+    "species": "ginkgo",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 164.0,
+    "y": 22.0,
+    "z": 0.04,
+    "h": 6.28,
+    "xy": 1.085,
+    "yaw": 2.266,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 174.0,
+    "y": 20.0,
+    "z": 0.04,
+    "h": 5.01,
+    "xy": 0.979,
+    "yaw": 0.106,
+    "species": "maple",
+    "proto": "island_tree_02"
+  },
+  {
+    "x": 186.0,
+    "y": 22.0,
+    "z": 0.04,
+    "h": 6.35,
+    "xy": 0.933,
+    "yaw": 2.863,
+    "species": "ginkgo",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 194.0,
+    "y": 16.0,
+    "z": 0.04,
+    "h": 7.33,
+    "xy": 1.108,
+    "yaw": 1.586,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 156.0,
+    "y": 10.0,
+    "z": 0.04,
+    "h": 6.44,
+    "xy": 1.188,
+    "yaw": 5.762,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 166.0,
+    "y": 8.0,
+    "z": 0.04,
+    "h": 5.04,
+    "xy": 1.098,
+    "yaw": 5.358,
+    "species": "maple",
+    "proto": "island_tree_02"
+  },
+  {
+    "x": 178.0,
+    "y": 8.0,
+    "z": 0.04,
+    "h": 10.32,
+    "xy": 0.817,
+    "yaw": 5.363,
+    "species": "metasequoia",
+    "proto": "fir_sapling"
+  },
+  {
+    "x": 190.0,
+    "y": 6.0,
+    "z": 0.04,
+    "h": 7.4,
+    "xy": 0.861,
+    "yaw": 2.431,
+    "species": "ginkgo",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 146.0,
+    "y": -12.0,
+    "z": 0.04,
+    "h": 5.09,
+    "xy": 0.978,
+    "yaw": 0.508,
+    "species": "maple",
+    "proto": "island_tree_02"
+  },
+  {
+    "x": 156.0,
+    "y": -16.0,
+    "z": 0.04,
+    "h": 7.25,
+    "xy": 0.851,
+    "yaw": 2.602,
+    "species": "ginkgo",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 148.0,
+    "y": -28.0,
+    "z": 0.04,
+    "h": 6.77,
+    "xy": 1.143,
+    "yaw": 0.654,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 158.0,
+    "y": -32.0,
+    "z": 0.04,
+    "h": 5.34,
+    "xy": 0.994,
+    "yaw": 3.684,
+    "species": "maple",
+    "proto": "island_tree_02"
+  },
+  {
+    "x": 114.0,
+    "y": -36.0,
+    "z": 0.04,
+    "h": 7.05,
+    "xy": 1.089,
+    "yaw": 1.266,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 126.0,
+    "y": -34.0,
+    "z": 0.04,
+    "h": 7.16,
+    "xy": 0.838,
+    "yaw": 1.603,
+    "species": "ginkgo",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 136.0,
+    "y": -36.0,
+    "z": 0.04,
+    "h": 4.98,
+    "xy": 1.07,
+    "yaw": 3.073,
+    "species": "maple",
+    "proto": "island_tree_02"
+  },
+  {
+    "x": 106.0,
+    "y": -54.0,
+    "z": 0.04,
+    "h": 6.35,
+    "xy": 1.114,
+    "yaw": 5.7,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 146.0,
+    "y": -56.0,
+    "z": 0.04,
+    "h": 7.26,
+    "xy": 0.921,
+    "yaw": 5.907,
+    "species": "ginkgo",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 156.0,
+    "y": -54.0,
+    "z": 0.04,
+    "h": 5.16,
+    "xy": 1.084,
+    "yaw": 0.823,
+    "species": "maple",
+    "proto": "island_tree_02"
+  },
+  {
+    "x": 178.0,
+    "y": -74.0,
+    "z": 0.04,
+    "h": 6.33,
+    "xy": 1.027,
+    "yaw": 3.574,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 188.0,
+    "y": -72.0,
+    "z": 0.04,
+    "h": 4.93,
+    "xy": 1.04,
+    "yaw": 3.294,
+    "species": "maple",
+    "proto": "island_tree_02"
+  },
+  {
+    "x": 196.0,
+    "y": -78.0,
+    "z": 0.04,
+    "h": 7.24,
+    "xy": 0.899,
+    "yaw": 4.306,
+    "species": "ginkgo",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 178.0,
+    "y": -88.0,
+    "z": 0.04,
+    "h": 6.88,
+    "xy": 0.951,
+    "yaw": 5.147,
+    "species": "ginkgo",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 188.0,
+    "y": -92.0,
+    "z": 0.04,
+    "h": 6.81,
+    "xy": 1.124,
+    "yaw": 4.53,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 196.0,
+    "y": -94.0,
+    "z": 0.04,
+    "h": 5.22,
+    "xy": 1.008,
+    "yaw": 2.832,
+    "species": "maple",
+    "proto": "island_tree_02"
+  },
+  {
+    "x": 118.0,
+    "y": -100.0,
+    "z": 0.04,
+    "h": 7.24,
+    "xy": 1.113,
+    "yaw": 0.64,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 134.0,
+    "y": -100.0,
+    "z": 0.04,
+    "h": 6.42,
+    "xy": 0.849,
+    "yaw": 0.434,
+    "species": "ginkgo",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 150.0,
+    "y": -100.0,
+    "z": 0.04,
+    "h": 5.04,
+    "xy": 1.104,
+    "yaw": 5.902,
+    "species": "maple",
+    "proto": "island_tree_02"
+  },
+  {
+    "x": 166.0,
+    "y": -100.0,
+    "z": 0.04,
+    "h": 7.26,
+    "xy": 1.05,
+    "yaw": 5.359,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 150.0,
+    "y": 62.0,
+    "z": 0.04,
+    "h": 6.5,
+    "xy": 1.136,
+    "yaw": 4.391,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 160.0,
+    "y": 62.0,
+    "z": 0.04,
+    "h": 7.33,
+    "xy": 0.9,
+    "yaw": 3.61,
+    "species": "ginkgo",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 168.0,
+    "y": 62.0,
+    "z": 0.04,
+    "h": 4.9,
+    "xy": 0.979,
+    "yaw": 1.783,
+    "species": "maple",
+    "proto": "island_tree_02"
+  },
+  {
+    "x": 106.0,
+    "y": 52.0,
+    "z": 0.04,
+    "h": 6.91,
+    "xy": 0.892,
+    "yaw": 1.959,
+    "species": "ginkgo",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 116.0,
+    "y": 48.0,
+    "z": 0.04,
+    "h": 6.46,
+    "xy": 1.174,
+    "yaw": 4.705,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 126.0,
+    "y": 46.0,
+    "z": 0.04,
+    "h": 4.69,
+    "xy": 0.988,
+    "yaw": 0.368,
+    "species": "maple",
+    "proto": "island_tree_02"
+  },
+  {
+    "x": 36.0,
+    "y": 76.0,
+    "z": 0.04,
+    "h": 6.67,
+    "xy": 1.183,
+    "yaw": 1.136,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 36.0,
+    "y": 92.0,
+    "z": 0.04,
+    "h": 7.36,
+    "xy": 0.904,
+    "yaw": 3.244,
+    "species": "ginkgo",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 98.0,
+    "y": 92.0,
+    "z": 0.04,
+    "h": 5.24,
+    "xy": 0.989,
+    "yaw": 2.306,
+    "species": "maple",
+    "proto": "island_tree_02"
+  },
+  {
+    "x": 124.0,
+    "y": 92.0,
+    "z": 0.04,
+    "h": 7.14,
+    "xy": 1.088,
+    "yaw": 1.498,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -34.0,
+    "y": -36.0,
+    "z": 0.04,
+    "h": 5.3,
+    "xy": 1.103,
+    "yaw": 1.976,
+    "species": "maple",
+    "proto": "island_tree_02"
+  },
+  {
+    "x": -18.0,
+    "y": -38.0,
+    "z": 0.04,
+    "h": 7.35,
+    "xy": 0.932,
+    "yaw": 2.623,
+    "species": "ginkgo",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -2.0,
+    "y": -38.0,
+    "z": 0.04,
+    "h": 6.35,
+    "xy": 1.039,
+    "yaw": 2.227,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 14.0,
+    "y": -38.0,
+    "z": 0.04,
+    "h": 5.21,
+    "xy": 1.082,
+    "yaw": 2.465,
+    "species": "maple",
+    "proto": "island_tree_02"
+  },
+  {
+    "x": 26.0,
+    "y": -50.0,
+    "z": 0.04,
+    "h": 6.76,
+    "xy": 1.172,
+    "yaw": 5.939,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 26.0,
+    "y": -68.0,
+    "z": 0.04,
+    "h": 7.23,
+    "xy": 0.891,
+    "yaw": 0.478,
+    "species": "ginkgo",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 26.0,
+    "y": -86.0,
+    "z": 0.04,
+    "h": 4.53,
+    "xy": 1.115,
+    "yaw": 5.861,
+    "species": "maple",
+    "proto": "island_tree_02"
+  },
+  {
+    "x": -80.5,
+    "y": -102.0,
+    "z": 0.04,
+    "h": 7.77,
+    "xy": 1.092,
+    "yaw": 5.969,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 206.0,
+    "y": -102.0,
+    "z": 0.04,
+    "h": 7.71,
+    "xy": 1.066,
+    "yaw": 3.782,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -210.0,
+    "y": -102.0,
+    "z": 0.04,
+    "h": 8.01,
+    "xy": 0.911,
+    "yaw": 5.282,
+    "species": "ginkgo",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -80.5,
+    "y": -89.0,
+    "z": 0.04,
+    "h": 7.85,
+    "xy": 1.157,
+    "yaw": 2.055,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 206.0,
+    "y": -89.0,
+    "z": 0.04,
+    "h": 7.79,
+    "xy": 1.166,
+    "yaw": 6.022,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -210.0,
+    "y": -89.0,
+    "z": 0.04,
+    "h": 7.62,
+    "xy": 0.853,
+    "yaw": 2.129,
+    "species": "ginkgo",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -80.5,
+    "y": -76.0,
+    "z": 0.04,
+    "h": 8.24,
+    "xy": 1.147,
+    "yaw": 3.363,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 206.0,
+    "y": -76.0,
+    "z": 0.04,
+    "h": 8.45,
+    "xy": 1.072,
+    "yaw": 3.601,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -210.0,
+    "y": -76.0,
+    "z": 0.04,
+    "h": 8.04,
+    "xy": 0.882,
+    "yaw": 5.89,
+    "species": "ginkgo",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -80.5,
+    "y": -63.0,
+    "z": 0.04,
+    "h": 7.52,
+    "xy": 1.127,
+    "yaw": 3.401,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 206.0,
+    "y": -63.0,
+    "z": 0.04,
+    "h": 8.12,
+    "xy": 1.041,
+    "yaw": 0.999,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -210.0,
+    "y": -63.0,
+    "z": 0.04,
+    "h": 8.57,
+    "xy": 0.927,
+    "yaw": 3.09,
+    "species": "ginkgo",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -80.5,
+    "y": -50.0,
+    "z": 0.04,
+    "h": 7.26,
+    "xy": 1.106,
+    "yaw": 0.653,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 206.0,
+    "y": -50.0,
+    "z": 0.04,
+    "h": 7.76,
+    "xy": 1.041,
+    "yaw": 0.858,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -210.0,
+    "y": -50.0,
+    "z": 0.04,
+    "h": 7.87,
+    "xy": 0.851,
+    "yaw": 0.655,
+    "species": "ginkgo",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -80.5,
+    "y": -37.0,
+    "z": 0.04,
+    "h": 8.02,
+    "xy": 1.055,
+    "yaw": 1.752,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 206.0,
+    "y": -37.0,
+    "z": 0.04,
+    "h": 8.15,
+    "xy": 1.062,
+    "yaw": 2.526,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -210.0,
+    "y": -37.0,
+    "z": 0.04,
+    "h": 8.58,
+    "xy": 0.917,
+    "yaw": 6.074,
+    "species": "ginkgo",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -80.5,
+    "y": -24.0,
+    "z": 0.04,
+    "h": 7.93,
+    "xy": 1.092,
+    "yaw": 0.239,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 206.0,
+    "y": -24.0,
+    "z": 0.04,
+    "h": 8.76,
+    "xy": 1.086,
+    "yaw": 0.28,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -210.0,
+    "y": -24.0,
+    "z": 0.04,
+    "h": 8.59,
+    "xy": 0.865,
+    "yaw": 2.405,
+    "species": "ginkgo",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -80.5,
+    "y": -11.0,
+    "z": 0.04,
+    "h": 7.99,
+    "xy": 1.113,
+    "yaw": 0.05,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 206.0,
+    "y": -11.0,
+    "z": 0.04,
+    "h": 8.57,
+    "xy": 1.066,
+    "yaw": 0.607,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -210.0,
+    "y": -11.0,
+    "z": 0.04,
+    "h": 7.62,
+    "xy": 0.869,
+    "yaw": 2.827,
+    "species": "ginkgo",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -80.5,
+    "y": 2.0,
+    "z": 0.04,
+    "h": 7.72,
+    "xy": 1.032,
+    "yaw": 2.293,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 206.0,
+    "y": 2.0,
+    "z": 0.04,
+    "h": 7.62,
+    "xy": 1.153,
+    "yaw": 4.263,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -210.0,
+    "y": 2.0,
+    "z": 0.04,
+    "h": 7.99,
+    "xy": 0.939,
+    "yaw": 0.787,
+    "species": "ginkgo",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -80.5,
+    "y": 15.0,
+    "z": 0.04,
+    "h": 7.71,
+    "xy": 1.154,
+    "yaw": 6.176,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 206.0,
+    "y": 15.0,
+    "z": 0.04,
+    "h": 8.65,
+    "xy": 1.172,
+    "yaw": 0.631,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -210.0,
+    "y": 15.0,
+    "z": 0.04,
+    "h": 7.7,
+    "xy": 0.887,
+    "yaw": 4.791,
+    "species": "ginkgo",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -80.5,
+    "y": 28.0,
+    "z": 0.04,
+    "h": 7.27,
+    "xy": 1.161,
+    "yaw": 4.974,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 206.0,
+    "y": 28.0,
+    "z": 0.04,
+    "h": 7.56,
+    "xy": 1.044,
+    "yaw": 1.762,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -210.0,
+    "y": 28.0,
+    "z": 0.04,
+    "h": 7.72,
+    "xy": 0.965,
+    "yaw": 5.731,
+    "species": "ginkgo",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -80.5,
+    "y": 41.0,
+    "z": 0.04,
+    "h": 8.28,
+    "xy": 1.029,
+    "yaw": 3.49,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 206.0,
+    "y": 41.0,
+    "z": 0.04,
+    "h": 7.9,
+    "xy": 1.031,
+    "yaw": 6.186,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -210.0,
+    "y": 41.0,
+    "z": 0.04,
+    "h": 8.53,
+    "xy": 0.841,
+    "yaw": 4.755,
+    "species": "ginkgo",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -80.5,
+    "y": 54.0,
+    "z": 0.04,
+    "h": 7.32,
+    "xy": 1.105,
+    "yaw": 3.805,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 206.0,
+    "y": 54.0,
+    "z": 0.04,
+    "h": 8.64,
+    "xy": 1.063,
+    "yaw": 1.57,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -210.0,
+    "y": 54.0,
+    "z": 0.04,
+    "h": 7.39,
+    "xy": 0.885,
+    "yaw": 3.024,
+    "species": "ginkgo",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -80.5,
+    "y": 67.0,
+    "z": 0.04,
+    "h": 7.73,
+    "xy": 1.162,
+    "yaw": 2.418,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 206.0,
+    "y": 67.0,
+    "z": 0.04,
+    "h": 7.79,
+    "xy": 1.072,
+    "yaw": 3.7,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -210.0,
+    "y": 67.0,
+    "z": 0.04,
+    "h": 8.15,
+    "xy": 0.849,
+    "yaw": 1.717,
+    "species": "ginkgo",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -80.5,
+    "y": 80.0,
+    "z": 0.04,
+    "h": 7.2,
+    "xy": 1.064,
+    "yaw": 1.431,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 206.0,
+    "y": 80.0,
+    "z": 0.04,
+    "h": 8.83,
+    "xy": 1.179,
+    "yaw": 1.036,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -210.0,
+    "y": 80.0,
+    "z": 0.04,
+    "h": 7.99,
+    "xy": 0.963,
+    "yaw": 0.099,
+    "species": "ginkgo",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -80.5,
+    "y": 93.0,
+    "z": 0.04,
+    "h": 7.48,
+    "xy": 1.169,
+    "yaw": 2.832,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 206.0,
+    "y": 93.0,
+    "z": 0.04,
+    "h": 8.73,
+    "xy": 1.082,
+    "yaw": 2.966,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -210.0,
+    "y": 93.0,
+    "z": 0.04,
+    "h": 8.13,
+    "xy": 0.928,
+    "yaw": 0.559,
+    "species": "ginkgo",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -198.0,
+    "y": 114.5,
+    "z": 0.04,
+    "h": 6.38,
+    "xy": 1.073,
+    "yaw": 5.422,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -198.0,
+    "y": -114.5,
+    "z": 0.04,
+    "h": 7.11,
+    "xy": 1.114,
+    "yaw": 1.317,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -184.0,
+    "y": 114.5,
+    "z": 0.04,
+    "h": 6.83,
+    "xy": 1.16,
+    "yaw": 3.84,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -184.0,
+    "y": -114.5,
+    "z": 0.04,
+    "h": 6.36,
+    "xy": 1.157,
+    "yaw": 5.347,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -170.0,
+    "y": 114.5,
+    "z": 0.04,
+    "h": 6.29,
+    "xy": 1.077,
+    "yaw": 4.891,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -170.0,
+    "y": -114.5,
+    "z": 0.04,
+    "h": 6.32,
+    "xy": 1.094,
+    "yaw": 3.553,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -156.0,
+    "y": 114.5,
+    "z": 0.04,
+    "h": 6.82,
+    "xy": 1.065,
+    "yaw": 1.349,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -156.0,
+    "y": -114.5,
+    "z": 0.04,
+    "h": 6.37,
+    "xy": 1.095,
+    "yaw": 2.258,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -142.0,
+    "y": 114.5,
+    "z": 0.04,
+    "h": 7.17,
+    "xy": 1.103,
+    "yaw": 3.055,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -142.0,
+    "y": -114.5,
+    "z": 0.04,
+    "h": 7.23,
+    "xy": 1.063,
+    "yaw": 5.212,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -128.0,
+    "y": 114.5,
+    "z": 0.04,
+    "h": 6.73,
+    "xy": 1.08,
+    "yaw": 3.404,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -128.0,
+    "y": -114.5,
+    "z": 0.04,
+    "h": 6.84,
+    "xy": 1.078,
+    "yaw": 0.619,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -114.0,
+    "y": 114.5,
+    "z": 0.04,
+    "h": 6.54,
+    "xy": 1.132,
+    "yaw": 1.651,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -114.0,
+    "y": -114.5,
+    "z": 0.04,
+    "h": 6.87,
+    "xy": 1.136,
+    "yaw": 5.066,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -100.0,
+    "y": 114.5,
+    "z": 0.04,
+    "h": 6.41,
+    "xy": 1.163,
+    "yaw": 5.494,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -100.0,
+    "y": -114.5,
+    "z": 0.04,
+    "h": 6.48,
+    "xy": 1.158,
+    "yaw": 0.779,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -86.0,
+    "y": 114.5,
+    "z": 0.04,
+    "h": 7.33,
+    "xy": 1.1,
+    "yaw": 1.637,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -86.0,
+    "y": -114.5,
+    "z": 0.04,
+    "h": 7.31,
+    "xy": 1.026,
+    "yaw": 4.934,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -72.0,
+    "y": 114.5,
+    "z": 0.04,
+    "h": 7.32,
+    "xy": 1.141,
+    "yaw": 5.262,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -72.0,
+    "y": -114.5,
+    "z": 0.04,
+    "h": 6.88,
+    "xy": 1.17,
+    "yaw": 5.526,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -58.0,
+    "y": 114.5,
+    "z": 0.04,
+    "h": 7.36,
+    "xy": 1.097,
+    "yaw": 5.346,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -58.0,
+    "y": -114.5,
+    "z": 0.04,
+    "h": 6.37,
+    "xy": 1.08,
+    "yaw": 5.886,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -44.0,
+    "y": 114.5,
+    "z": 0.04,
+    "h": 6.58,
+    "xy": 1.109,
+    "yaw": 4.4,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -44.0,
+    "y": -114.5,
+    "z": 0.04,
+    "h": 7.0,
+    "xy": 1.096,
+    "yaw": 2.849,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -30.0,
+    "y": 114.5,
+    "z": 0.04,
+    "h": 6.54,
+    "xy": 1.08,
+    "yaw": 4.982,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -30.0,
+    "y": -114.5,
+    "z": 0.04,
+    "h": 7.27,
+    "xy": 1.035,
+    "yaw": 3.342,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -16.0,
+    "y": 114.5,
+    "z": 0.04,
+    "h": 6.3,
+    "xy": 1.081,
+    "yaw": 5.964,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -16.0,
+    "y": -114.5,
+    "z": 0.04,
+    "h": 6.48,
+    "xy": 1.15,
+    "yaw": 4.099,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -2.0,
+    "y": 114.5,
+    "z": 0.04,
+    "h": 7.09,
+    "xy": 1.071,
+    "yaw": 4.88,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": -2.0,
+    "y": -114.5,
+    "z": 0.04,
+    "h": 6.32,
+    "xy": 1.032,
+    "yaw": 0.604,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 12.0,
+    "y": 114.5,
+    "z": 0.04,
+    "h": 6.39,
+    "xy": 1.067,
+    "yaw": 4.393,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 26.0,
+    "y": 114.5,
+    "z": 0.04,
+    "h": 6.69,
+    "xy": 1.117,
+    "yaw": 3.407,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 40.0,
+    "y": 114.5,
+    "z": 0.04,
+    "h": 6.59,
+    "xy": 1.099,
+    "yaw": 0.438,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 54.0,
+    "y": 114.5,
+    "z": 0.04,
+    "h": 6.93,
+    "xy": 1.143,
+    "yaw": 0.927,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 68.0,
+    "y": 114.5,
+    "z": 0.04,
+    "h": 7.38,
+    "xy": 1.161,
+    "yaw": 5.988,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 82.0,
+    "y": 114.5,
+    "z": 0.04,
+    "h": 7.2,
+    "xy": 1.073,
+    "yaw": 1.492,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 96.0,
+    "y": 114.5,
+    "z": 0.04,
+    "h": 6.93,
+    "xy": 1.024,
+    "yaw": 1.867,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 110.0,
+    "y": 114.5,
+    "z": 0.04,
+    "h": 6.4,
+    "xy": 1.057,
+    "yaw": 5.959,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 124.0,
+    "y": 114.5,
+    "z": 0.04,
+    "h": 7.41,
+    "xy": 1.124,
+    "yaw": 1.468,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 138.0,
+    "y": 114.5,
+    "z": 0.04,
+    "h": 7.21,
+    "xy": 1.053,
+    "yaw": 0.528,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 152.0,
+    "y": 114.5,
+    "z": 0.04,
+    "h": 6.66,
+    "xy": 1.127,
+    "yaw": 5.412,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 152.0,
+    "y": -114.5,
+    "z": 0.04,
+    "h": 7.37,
+    "xy": 1.168,
+    "yaw": 2.536,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 166.0,
+    "y": 114.5,
+    "z": 0.04,
+    "h": 7.2,
+    "xy": 1.123,
+    "yaw": 4.367,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 166.0,
+    "y": -114.5,
+    "z": 0.04,
+    "h": 6.31,
+    "xy": 1.173,
+    "yaw": 4.492,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 180.0,
+    "y": 114.5,
+    "z": 0.04,
+    "h": 6.33,
+    "xy": 1.082,
+    "yaw": 1.297,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 180.0,
+    "y": -114.5,
+    "z": 0.04,
+    "h": 7.0,
+    "xy": 1.068,
+    "yaw": 4.447,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 194.0,
+    "y": 114.5,
+    "z": 0.04,
+    "h": 6.93,
+    "xy": 1.096,
+    "yaw": 1.929,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 194.0,
+    "y": -114.5,
+    "z": 0.04,
+    "h": 7.04,
+    "xy": 1.149,
+    "yaw": 2.179,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 9.2,
+    "y": -6.5,
+    "z": 0.04,
+    "h": 6.44,
+    "xy": 1.094,
+    "yaw": 5.147,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 3.2,
+    "y": -8.2,
+    "z": 0.04,
+    "h": 6.32,
+    "xy": 1.173,
+    "yaw": 1.292,
+    "species": "green",
+    "proto": "island_tree_01"
+  },
+  {
+    "x": 15.2,
+    "y": -8.5,
+    "z": 0.04,
+    "h": 7.36,
+    "xy": 1.141,
+    "yaw": 0.302,
+    "species": "green",
+    "proto": "island_tree_01"
+  }
+]

@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>江苏省海州高级中学（青圃路校区）· 3D 校园漫游</title>
+  <link rel="manifest" href="../manifest.json" />
+  <meta name="theme-color" content="#0d1522" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="apple-touch-icon" href="../icons/icon-192.png" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./node_modules/three/build/three.module.js",
+        "three/addons/": "./node_modules/three/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="viewport"></div>
+  <div id="labels-layer"></div>
+
+  <!-- Loading Screen -->
+  <div id="loading-mask">
+    <div class="load-title">江苏省海州高级中学 · 青圃路校区 3D 校园</div>
+    <div class="progress-track"><div id="progress-fill"></div></div>
+    <div id="loading-text">正在初始化 3D 渲染与高精度材质…</div>
+  </div>
+
+  <!-- Toast Banner -->
+  <div id="toast" class="glass"></div>
+
+  <!-- Clean Photo Mode Restore Button -->
+  <button id="btn-exit-clean" class="pill-btn glass">👁️ 显示界面 (U)</button>
+
+  <!-- Minimal Top-Left Menu Trigger (Everything else tucked inside Esc Menu!) -->
+  <button id="btn-esc-trigger" class="pill-btn glass hud-el">☰ 菜单 (Esc)</button>
+
+  <!-- Preserved Top-Right Compact Minimap -->
+  <div id="minimap-wrap" class="glass hud-el">
+    <div class="mm-head" id="mm-toggle">
+      <span>🗺️ 平面定位（北 ↑）</span>
+      <span id="alt-badge" class="alt-pill">高度 0.1m</span>
+    </div>
+    <div id="minimap-body">
+      <canvas id="minimap" width="218" height="130" title="点击地图任意位置传送"></canvas>
+      <div class="telemetry-row">
+        <span id="pos-xy">X: 68m Y: -135m</span>
+        <span id="speed-mode">站立</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Smart Auto-Dismissible Building Inspector -->
+  <div id="inspector" class="glass hud-el">
+    <div class="ins-head">
+      <div class="ins-title" id="ins-title">南门广场</div>
+      <button class="ins-close" id="btn-close-inspector" title="关闭卡片">×</button>
+    </div>
+    <div class="ins-meta" id="ins-meta">点击任意建筑可查看估算尺寸与实景溯源。</div>
+    <div class="ins-tags" id="ins-tags"></div>
+    <div class="ins-src" id="ins-src"></div>
+  </div>
+
+  <!-- Mobile Touch Controls (Auto-shown on touch devices) -->
+  <div id="touch-controls" class="hud-el">
+    <div id="touch-joy-zone">
+      <div id="touch-joy-ring"><div id="touch-joy-knob"></div></div>
+    </div>
+    <div id="touch-actions">
+      <button class="touch-btn" id="tbtn-up" title="上升">⬆</button>
+      <button class="touch-btn" id="tbtn-fly" title="起飞/降落">🕊️</button>
+      <button class="touch-btn" id="tbtn-down" title="下降">⬇</button>
+      <button class="touch-btn accent" id="tbtn-use" title="使用当前工具">✨</button>
+    </div>
+  </div>
+
+  <!-- Bottom Minecraft-Style Minimal Hotbar -->
+  <div id="hotbar-wrap" class="hud-el">
+    <div id="hotbar" class="glass">
+      <button class="hotbar-slot active" data-tool="hand">
+        <span class="slot-num">1</span>
+        <span class="slot-ico">✋</span>
+        <span class="slot-lbl">空手</span>
+      </button>
+      <button class="hotbar-slot" data-tool="firework">
+        <span class="slot-num">2</span>
+        <span class="slot-ico">🎆</span>
+        <span class="slot-lbl">校庆礼花</span>
+      </button>
+      <button class="hotbar-slot" data-tool="camera">
+        <span class="slot-num">3</span>
+        <span class="slot-ico">📷</span>
+        <span class="slot-lbl">纯净拍照</span>
+      </button>
+      <button class="hotbar-slot" data-tool="pov">
+        <span class="slot-num">4</span>
+        <span class="slot-ico">👁️</span>
+        <span class="slot-lbl">切视角</span>
+      </button>
+    </div>
+    <div id="key-hints-bar" class="glass"></div>
+  </div>
+
+  <!-- Esc Pause Menu Overlay (All Landmarks, Weather, Camera Modes, Settings & Help!) -->
+  <div id="esc-menu">
+    <div class="esc-panel glass">
+      <div class="esc-head">
+        <div>
+          <div class="esc-title">江苏省海州高级中学 · 青圃路校区</div>
+          <div class="esc-sub">双击 <kbd>Space</kbd> 随时起飞/降落 · 按 <kbd>Esc</kbd> 关闭菜单 · 当前尺寸属估算待实测</div>
+        </div>
+        <button class="pill-btn active" id="btn-close-esc">继续漫游 (Esc)</button>
+      </div>
+
+      <div class="esc-grid">
+        <div class="esc-col">
+          <div class="esc-sec-title">📍 校园地标传送 <span id="bldg-count" style="font-weight:400;color:#8bb0d4;"></span></div>
+          <div id="landmarks-list" class="esc-scroll"></div>
+        </div>
+
+        <div class="esc-col">
+          <div class="esc-sec-title">🎥 视角与飞行模式</div>
+          <div class="esc-mode-grid">
+            <button class="mode-btn active" data-mode="3p">🚶 第三人称漫步</button>
+            <button class="mode-btn fly" data-mode="fly">🕊️ 第三视角飞行</button>
+            <button class="mode-btn" data-mode="1p">👁️ 第一人称漫步</button>
+            <button class="mode-btn fly" data-mode="1p_fly">🦅 第一视角飞行</button>
+            <button class="mode-btn" data-mode="drone">🛸 全景鸟瞰</button>
+          </div>
+
+          <div class="esc-sec-title" style="margin-top:12px;">☀️ 光影与天气氛围 (T)</div>
+          <div id="weather-list" class="esc-weather-grid"></div>
+        </div>
+
+        <div class="esc-col">
+          <div class="esc-sec-title">⚙️ 画质与核对设置</div>
+          <div class="setting-row">
+            <span>画质档位</span>
+            <button class="pill-btn" id="btn-quality">均衡高清（流畅）</button>
+          </div>
+          <div class="setting-row">
+            <span>建筑悬浮名称 (L)</span>
+            <button class="pill-btn active" id="btn-labels">已开启</button>
+          </div>
+          <div class="setting-row">
+            <span>卫星底图 1:1 叠图 (M)</span>
+            <button class="pill-btn" id="btn-sat">已关闭</button>
+          </div>
+          <div class="setting-row">
+            <span>卫星叠图透明度</span>
+            <input id="sat-opacity" type="range" min="0.1" max="1" step="0.05" value="0.72" />
+          </div>
+
+          <div class="esc-sec-title" style="margin-top:12px;">⌨️ 快捷键速查</div>
+          <div class="esc-tips">
+            <div><kbd>WASD</kbd> 移动 · <kbd>Shift</kbd> 加速 · <kbd>Space</kbd> 跳跃</div>
+            <div><b>双击 <kbd>Space</kbd></b> 或按 <kbd>F</kbd> 一键起飞 / 降落</div>
+            <div>飞行中：<kbd>Space</kbd> 上升 · <kbd>C</kbd>/<kbd>Ctrl</kbd> 下降</div>
+            <div><kbd>1</kbd>~<kbd>4</kbd> 切换底部工具栏 · <kbd>U</kbd> 纯净视图</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+  <script>if("serviceWorker"in navigator&&location.protocol.startsWith("http")){navigator.serviceWorker.register("../sw.js").catch(()=>{});}</script>
+</body>
+</html>
