@@ -6,6 +6,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { CHARACTER_CATALOG, createCharacterRig, resetCharacterJoints } from './characters.js';
 
 function campusToThree(x, y, z = 0) {
   return new THREE.Vector3(x, z, -y);
@@ -30,11 +31,18 @@ const insSrc = document.getElementById('ins-src');
 const keyHintsBar = document.getElementById('key-hints-bar');
 const toastEl = document.getElementById('toast');
 const escMenu = document.getElementById('esc-menu');
+const charModal = document.getElementById('char-modal');
+const charGrid = document.getElementById('char-grid');
+const btnCharTrigger = document.getElementById('btn-char-trigger');
+const slotSkillIco = document.getElementById('slot-skill-ico');
+const slotSkillLbl = document.getElementById('slot-skill-lbl');
+const snapAudio = document.getElementById('snap-audio');
 
-let activeTool = 'hand'; // 'hand' | 'firework' | 'camera' | 'pov'
+let activeTool = 'hand'; // 'hand' | 'skill' | 'firework' | 'camera' | 'pov' | 'chars'
 let lastSpaceDownMs = 0;
 const touchState = { joyX: 0, joyY: 0, up: false, down: false };
 const fireworks = [];
+const dustBursts = [];
 
 let toastTimer = null;
 function showToast(msg) {
@@ -387,8 +395,95 @@ function createStudentAvatar() {
   return { root, bodyGroup, armL, armR, legL, legR, shadowDisc };
 }
 
-const avatar = createStudentAvatar();
+// ---------------------------------------------------------------------------
+// Dynamic 5-Character System (Male/Female Haizhou Student, 奶娃, 灭建国, 豆包)
+// ---------------------------------------------------------------------------
+let activeCharId = 'male_student';
+let avatar = createCharacterRig(activeCharId);
 scene.add(avatar.root);
+
+const skillState = {
+  active: false,
+  t: 0,
+  duration: 3.6,
+  snapped: false,
+  kind: '',
+};
+
+let worldDestroyed = false;
+let snapWave = null; // { active, rewind, radius, origin3, ring, outerRing, dome, nextTreeIdx }
+let campusTargets = []; // { obj, dist, vanished, origScale }
+let groundTargets = []; // { mat, origColor }
+const zeroMatrix = new THREE.Matrix4().makeScale(0, 0, 0);
+const tmpDummy = new THREE.Object3D();
+
+function updateCharacterUI() {
+  const meta = CHARACTER_CATALOG.find((c) => c.id === activeCharId) || CHARACTER_CATALOG[0];
+  btnCharTrigger.textContent = `${meta.icon} 切换角色 · ${meta.name}`;
+  if (activeCharId === 'miejianguo' && worldDestroyed) {
+    slotSkillIco.textContent = '💚';
+    slotSkillLbl.textContent = '复原世界';
+  } else {
+    slotSkillIco.textContent = meta.skillIcon;
+    slotSkillLbl.textContent = meta.skillName;
+  }
+  document.querySelectorAll('.char-card').forEach((card) => {
+    card.classList.toggle('active', card.dataset.charId === activeCharId);
+  });
+}
+
+function toggleCharModal(force = null) {
+  const open = force !== null ? force : !charModal.classList.contains('open');
+  if (open) escMenu.classList.remove('open');
+  charModal.classList.toggle('open', open);
+}
+
+function switchCharacter(charId) {
+  const meta = CHARACTER_CATALOG.find((c) => c.id === charId);
+  if (!meta) return;
+  if (charId === activeCharId) {
+    toggleCharModal(false);
+    return;
+  }
+  const prevVis = avatar.root.visible;
+  const prevShadow = avatar.shadowDisc.visible;
+  scene.remove(avatar.root);
+
+  activeCharId = charId;
+  avatar = createCharacterRig(charId);
+  avatar.root.position.copy(campusToThree(player.x, player.y, player.z));
+  avatar.root.rotation.y = player.yaw;
+  avatar.root.visible = prevVis;
+  avatar.shadowDisc.visible = prevShadow;
+  scene.add(avatar.root);
+
+  skillState.active = false;
+  skillState.t = 0;
+  updateCharacterUI();
+  toggleCharModal(false);
+  showToast(`✨ 已切换角色：${meta.icon} ${meta.name}（按 R 释放技能：${meta.skillName}）`);
+}
+
+function buildCharacterGrid() {
+  charGrid.innerHTML = '';
+  for (const c of CHARACTER_CATALOG) {
+    const card = document.createElement('button');
+    card.className = 'char-card' + (c.id === activeCharId ? ' active' : '');
+    card.dataset.charId = c.id;
+    card.innerHTML = `
+      <div>
+        <div class="char-badge" style="background:${c.badgeBg}">${c.icon}</div>
+        <div class="char-name">${c.name}</div>
+        <div class="char-tag">${c.tag}</div>
+      </div>
+      <div class="char-desc">${c.desc}</div>
+      <div class="char-skill-pill">技能 [R]：${c.skillIcon} ${c.skillName}</div>
+    `;
+    card.addEventListener('click', () => switchCharacter(c.id));
+    charGrid.appendChild(card);
+  }
+  updateCharacterUI();
+}
 
 // ---------------------------------------------------------------------------
 // Core Simulation State (Walk / Free-Flight / First-Person / Drone)
@@ -434,24 +529,24 @@ let campusModelGroup = null;
 
 const MODE_HINTS = {
   '3p': [
-    ['W A S D', '漫步'], ['Shift', '奔跑'], ['Space', '跳跃'],
-    ['F', '一键起飞'], ['左键拖拽', '环视'], ['点击建筑', '查详情'],
+    ['W A S D', '漫步'], ['Shift', '奔跑'], ['P', '切换角色'],
+    ['R', '角色技能'], ['F', '一键起飞'], ['左键拖拽', '环视'],
   ],
   'fly': [
     ['W A S D', '飞行'], ['Space', '爬升'], ['C / Ctrl', '下降'],
-    ['Shift', '极速'], ['F', '降落'], ['左键拖拽', '转向'],
+    ['Shift', '极速'], ['R', '角色技能'], ['F', '降落'],
   ],
   '1p': [
-    ['W A S D', '行走'], ['Shift', '快跑'], ['Space', '跳跃'],
-    ['F / 5', '第一视角起飞'], ['左键拖拽', '环顾四周'], ['1', '切回第三人称'],
+    ['W A S D', '行走'], ['Shift', '快跑'], ['P', '切换角色'],
+    ['R', '角色技能'], ['F / 5', '第一视角起飞'], ['左键拖拽', '环顾'],
   ],
   '1p_fly': [
     ['W A S D', '第一视角飞行'], ['Space / E', '垂直上升'], ['C / Q', '垂直下降'],
-    ['Shift', '极速巡航'], ['左键拖拽', '自由转向/俯冲'], ['F / 3', '降落'],
+    ['Shift', '极速巡航'], ['左键拖拽', '自由转向'], ['F', '降落'],
   ],
   'drone': [
     ['W A S D', '平移视角'], ['Shift', '快速平移'], ['左键拖拽', '旋转俯仰'],
-    ['滚轮', '拉近/拉远'], ['M', '卫星叠图'], ['2 / F', '自由飞行'],
+    ['滚轮', '拉近/拉远'], ['P', '切换角色'], ['F', '自由飞行'],
   ],
 };
 
@@ -673,7 +768,7 @@ function teleportTo(x, y, lookAt = null, title = null, flyZ = null) {
   avatar.root.position.copy(p3);
   avatar.root.rotation.y = player.yaw;
   if (cameraMode === '3p' || cameraMode === 'fly') {
-    const target = new THREE.Vector3(p3.x, p3.y + 2.25, p3.z);
+    const target = new THREE.Vector3(p3.x, p3.y + (avatar.camTargetY || 1.38), p3.z);
     const dist = camState.dist;
     camera.position.set(
       target.x + Math.sin(camState.yaw) * Math.cos(camState.pitch) * dist,
@@ -682,7 +777,7 @@ function teleportTo(x, y, lookAt = null, title = null, flyZ = null) {
     );
     camera.lookAt(target);
   } else if (cameraMode === '1p' || cameraMode === '1p_fly') {
-    const eye = new THREE.Vector3(p3.x, p3.y + 1.62, p3.z);
+    const eye = new THREE.Vector3(p3.x, p3.y + (avatar.eyeHeight || 1.62), p3.z);
     camera.position.copy(eye);
     const lookDir = new THREE.Vector3(
       -Math.sin(camState.yaw) * Math.cos(camState.pitch),
@@ -693,6 +788,298 @@ function teleportTo(x, y, lookAt = null, title = null, flyZ = null) {
   }
   if (title) showToast(`📍 已传送至：${title}`);
   updateShadowFrustum();
+}
+
+function playTimeRewindChime() {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    const ctx = new AC();
+    const notes = [523.25, 659.25, 783.99, 1046.5];
+    notes.forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      const t0 = ctx.currentTime + idx * 0.08;
+      gain.gain.setValueAtTime(0.001, t0);
+      gain.gain.exponentialRampToValueAtTime(0.14, t0 + 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.65);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t0);
+      osc.stop(t0 + 0.7);
+    });
+  } catch (_) {}
+}
+
+// Soft circular radial-glow sprite for clean sparks & cosmic dust (zero harsh squares!)
+const particleGlowTex = (() => {
+  const c = document.createElement('canvas');
+  c.width = 64; c.height = 64;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+  g.addColorStop(0, 'rgba(255,255,255,1.0)');
+  g.addColorStop(0.35, 'rgba(255,255,255,0.75)');
+  g.addColorStop(1, 'rgba(255,255,255,0.0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 64);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+})();
+
+function spawnDustBurst(center3, spanX, spanY, spanZ, count = 60, isEmerald = false, ptSize = 1.6) {
+  const pos = new Float32Array(count * 3);
+  const vels = [];
+  for (let i = 0; i < count; i++) {
+    pos[i * 3]     = center3.x + (Math.random() - 0.5) * Math.max(0.8, spanX);
+    pos[i * 3 + 1] = Math.max(0.25, center3.y + (Math.random() - 0.5) * Math.max(0.8, spanY));
+    pos[i * 3 + 2] = center3.z + (Math.random() - 0.5) * Math.max(0.8, spanZ);
+    const spdScale = ptSize < 0.6 ? 0.25 : 1.0;
+    vels.push(new THREE.Vector3(
+      (Math.random() - 0.3) * 7.5 * spdScale,
+      (1.8 + Math.random() * 8.5) * spdScale,
+      (Math.random() - 0.5) * 7.5 * spdScale
+    ));
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const mat = new THREE.PointsMaterial({
+    map: particleGlowTex,
+    color: isEmerald ? 0x52ffa8 : (Math.random() < 0.55 ? 0xffbf58 : 0xc070ff),
+    size: ptSize,
+    transparent: true,
+    opacity: 0.92,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const pts = new THREE.Points(geo, mat);
+  scene.add(pts);
+  dustBursts.push({ pts, vels, life: 0, maxLife: ptSize < 0.6 ? 1.4 : 2.6 });
+}
+
+function updateDustBursts(dt) {
+  for (let i = dustBursts.length - 1; i >= 0; i--) {
+    const db = dustBursts[i];
+    db.life += dt;
+    const arr = db.pts.geometry.attributes.position.array;
+    for (let k = 0; k < db.vels.length; k++) {
+      db.vels[k].y += 0.9 * dt;
+      db.vels[k].multiplyScalar(0.99);
+      arr[k * 3]     += db.vels[k].x * dt;
+      arr[k * 3 + 1] += db.vels[k].y * dt;
+      arr[k * 3 + 2] += db.vels[k].z * dt;
+    }
+    db.pts.geometry.attributes.position.needsUpdate = true;
+    db.pts.material.opacity = Math.max(0, 1.0 - db.life / db.maxLife);
+    if (db.life >= db.maxLife) {
+      scene.remove(db.pts);
+      db.pts.geometry.dispose();
+      db.pts.material.dispose();
+      dustBursts.splice(i, 1);
+    }
+  }
+}
+
+function createSnapShockwave(origin3, isRewind = false) {
+  if (snapWave) {
+    scene.remove(snapWave.group);
+    snapWave = null;
+  }
+  const group = new THREE.Group();
+  group.position.set(origin3.x, Math.max(0.4, origin3.y + 0.5), origin3.z);
+
+  const colA = isRewind ? 0x3cff8a : 0xffd25c;
+  const colB = isRewind ? 0x8cffd2 : 0xb44cff;
+
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.82, 1.0, 64),
+    new THREE.MeshBasicMaterial({ color: colA, side: THREE.DoubleSide, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false })
+  );
+  ring.rotation.x = -Math.PI / 2;
+  group.add(ring);
+
+  const outerRing = new THREE.Mesh(
+    new THREE.TorusGeometry(0.95, 0.045, 12, 64),
+    new THREE.MeshBasicMaterial({ color: colB, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false })
+  );
+  outerRing.rotation.x = -Math.PI / 2;
+  group.add(outerRing);
+
+  const dome = new THREE.Mesh(
+    new THREE.SphereGeometry(1.0, 32, 20),
+    new THREE.MeshBasicMaterial({ color: colB, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false })
+  );
+  group.add(dome);
+  scene.add(group);
+
+  // Measure horizontal distance from shockwave origin to every campus object & instanced tree!
+  campusTargets.forEach((ct) => {
+    ct.distFromOrigin = Math.hypot(ct.center3.x - origin3.x, ct.center3.z - origin3.z);
+    if (!isRewind) ct.vanishing = false;
+  });
+  for (const tp of instancedTreeParts) {
+    for (let i = 0; i < tp.items.length; i++) {
+      const ti = tp.items[i];
+      const p3 = campusToThree(ti.x, ti.y, ti.z || 0.04);
+      tp.dists[i] = Math.hypot(p3.x - origin3.x, p3.z - origin3.z);
+    }
+  }
+
+  snapWave = { active: true, rewind: isRewind, radius: 1.0, origin3: origin3.clone(), group, ring, outerRing, dome };
+}
+
+function executeThanosDestructionWave() {
+  const origin3 = campusToThree(player.x, player.y, player.z);
+  worldDestroyed = true;
+  updateCharacterUI();
+  inspectorEl.classList.remove('visible');
+  createSnapShockwave(origin3, false);
+
+  // Apocalyptic purple-gold eclipse atmosphere!
+  sky.visible = false;
+  scene.background = new THREE.Color(0x160922);
+  scene.fog.color.setHex(0x28123a);
+  scene.fog.density = 0.0017;
+  sunLight.color.setHex(0xd696ff);
+  sunLight.intensity = 1.25;
+  hemiLight.intensity = 0.36;
+  cloudMat.opacity = 0.14;
+  bloomPass.strength = 0.72;
+  bloomPass.threshold = 0.50;
+
+  for (const gt of groundTargets) {
+    if (gt.origColor) gt.mat.color.copy(gt.origColor).lerp(new THREE.Color(0x1e1824), 0.74);
+  }
+  showToast('🫰 「我要打响指了」——以灭建国为中心万物化灰！再按 R / 技能键 复原世界');
+}
+
+function executeTimeStoneRestore() {
+  const origin3 = campusToThree(player.x, player.y, player.z);
+  playTimeRewindChime();
+  worldDestroyed = false;
+  updateCharacterUI();
+  createSnapShockwave(origin3, true);
+
+  for (const ct of campusTargets) {
+    ct.obj.visible = true;
+    ct.obj.scale.copy(ct.origScale);
+    ct.vanishing = false;
+  }
+  for (const tp of instancedTreeParts) {
+    for (let i = 0; i < tp.items.length; i++) {
+      const ti = tp.items[i];
+      tmpDummy.position.copy(campusToThree(ti.x, ti.y, ti.z || 0.04));
+      tmpDummy.rotation.set(0, ti.yaw || 0, 0);
+      const xy = ti.h * (ti.xy || 1.0);
+      tmpDummy.scale.set(xy, ti.h, xy);
+      tmpDummy.updateMatrix();
+      tp.mesh.setMatrixAt(i, tmpDummy.matrix);
+      tp.vanished[i] = false;
+    }
+    tp.mesh.instanceMatrix.needsUpdate = true;
+  }
+  for (const gt of groundTargets) {
+    if (gt.origColor) gt.mat.color.copy(gt.origColor);
+  }
+  applyWeather(weatherIdx);
+  showToast('💚 时间宝石逆转！江苏省海州高级中学已全面复原');
+}
+
+function updateSnapWave(dt) {
+  if (!snapWave || !snapWave.active) return;
+  snapWave.radius += (snapWave.rewind ? 280.0 : 185.0) * dt;
+  const r = snapWave.radius;
+  snapWave.ring.scale.set(r, r, 1);
+  snapWave.outerRing.scale.set(r * 1.02, r * 1.02, 1);
+  snapWave.dome.scale.setScalar(r);
+  const fade = Math.max(0, 1 - r / 540);
+  snapWave.ring.material.opacity = 0.85 * fade;
+  snapWave.outerRing.material.opacity = 0.78 * fade;
+  snapWave.dome.material.opacity = 0.16 * fade;
+
+  if (!snapWave.rewind) {
+    for (const ct of campusTargets) {
+      if (!ct.vanishing && r >= ct.distFromOrigin) {
+        ct.vanishing = true;
+        spawnDustBurst(ct.center3, ct.span.x, ct.span.y, ct.span.z, 55, false, 2.2);
+      }
+      if (ct.vanishing && ct.obj.visible) {
+        ct.obj.scale.multiplyScalar(Math.max(0.01, 1 - dt * 8.0));
+        if (ct.obj.scale.y < ct.origScale.y * 0.06) ct.obj.visible = false;
+      }
+    }
+    for (const tp of instancedTreeParts) {
+      let localDirty = false;
+      for (let i = 0; i < tp.items.length; i++) {
+        if (!tp.vanished[i] && r >= tp.dists[i]) {
+          tp.vanished[i] = true;
+          tp.mesh.setMatrixAt(i, zeroMatrix);
+          localDirty = true;
+          if (i % 4 === 0) {
+            const ti = tp.items[i];
+            spawnDustBurst(campusToThree(ti.x, ti.y, (ti.z || 0) + ti.h * 0.5), 3.0, 4.0, 3.0, 14, false, 1.4);
+          }
+        }
+      }
+      if (localDirty) tp.mesh.instanceMatrix.needsUpdate = true;
+    }
+  }
+
+  if (r > 560) {
+    scene.remove(snapWave.group);
+    snapWave = null;
+  }
+}
+
+function triggerCharacterSkill() {
+  if (activeCharId === 'miejianguo') {
+    if (worldDestroyed) {
+      executeTimeStoneRestore();
+      return;
+    }
+    if (skillState.active && skillState.kind === 'thanos_snap') return;
+    skillState.active = true;
+    skillState.t = 0;
+    skillState.duration = 2.6;
+    skillState.snapped = false;
+    skillState.kind = 'thanos_snap';
+    if (snapAudio) {
+      snapAudio.currentTime = 0;
+      snapAudio.volume = 1.0;
+      snapAudio.play().catch(() => {});
+    }
+    showToast('🫰 灭建国：「我要打响指了…」');
+    return;
+  }
+
+  if (activeCharId === 'naiwa') {
+    skillState.active = true;
+    skillState.t = 0;
+    skillState.duration = 3.8;
+    skillState.kind = 'naiwa_kungfu';
+    spawnDustBurst(campusToThree(player.x, player.y, player.z + 0.45), 1.4, 0.4, 1.4, 24, false, 0.22);
+    showToast('🥋 奶娃释放绝招：经典扎马步出拳起势！');
+    return;
+  }
+
+  if (activeCharId === 'doubao') {
+    skillState.active = true;
+    skillState.t = 0;
+    skillState.duration = 2.2;
+    skillState.kind = 'doubao_cheer';
+    spawnDustBurst(campusToThree(player.x, player.y, player.z + 1.1), 1.2, 0.8, 1.2, 22, true, 0.20);
+    showToast('✌️ 豆包：元气转圈比耶！');
+    return;
+  }
+
+  skillState.active = true;
+  skillState.t = 0;
+  skillState.duration = 2.0;
+  skillState.kind = 'student_wave';
+  spawnDustBurst(campusToThree(player.x, player.y, player.z + 1.1), 1.0, 0.7, 1.0, 18, false, 0.18);
+  showToast(activeCharId === 'female_student' ? '🌸 海高校服女：校园开心致意！' : '👋 海高校服男：欢迎来到百年海中！');
 }
 
 function getGroundHeight(x, y) {
@@ -722,6 +1109,7 @@ function getGroundHeight(x, y) {
 function resolveCollisions(nx, ny, radius = 0.45) {
   let x = Math.max(-230, Math.min(230, nx));
   let y = Math.max(-146, Math.min(134, ny));
+  if (worldDestroyed) return { x, y };
   for (const c of colliders) {
     const cx = Math.max(c.x0, Math.min(x, c.x1));
     const cy = Math.max(c.y0, Math.min(y, c.y1));
@@ -770,9 +1158,18 @@ function toggleEscMenu(force = null) {
 
 function closeAllDrawers() {
   escMenu.classList.remove('open');
+  charModal.classList.remove('open');
 }
 
 function setTool(tool) {
+  if (tool === 'chars') {
+    toggleCharModal(true);
+    return;
+  }
+  if (tool === 'skill') {
+    triggerCharacterSkill();
+    return;
+  }
   if (tool === 'camera') {
     document.body.classList.toggle('hud-hidden');
     return;
@@ -830,7 +1227,7 @@ function updateFireworks(dt) {
         }
         const geo = new THREE.BufferGeometry();
         geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-        const mat = new THREE.PointsMaterial({ color: col, size: 0.95, transparent: true, opacity: 1.0, depthWrite: false });
+        const mat = new THREE.PointsMaterial({ map: particleGlowTex, color: col, size: 0.72, transparent: true, opacity: 1.0, blending: THREE.AdditiveBlending, depthWrite: false });
         const pts = new THREE.Points(geo, mat);
         scene.add(pts);
         fireworks[i] = { phase: 'burst', pts, vels, life: 0, maxLife: 1.8 };
@@ -1006,7 +1403,7 @@ function updateLabels() {
   const toLbl = new THREE.Vector3();
   camera.getWorldDirection(camFwd);
   const maxLabelDist = (cameraMode === 'drone' || cameraMode === 'fly' || cameraMode === '1p_fly') ? 380 : 108;
-  const hudHidden = document.body.classList.contains('hud-hidden');
+  const hudHidden = document.body.classList.contains('hud-hidden') || worldDestroyed;
   for (const entry of labelEntries) {
     if (!showLabels || hudHidden) {
       entry.el.style.display = 'none';
@@ -1062,13 +1459,19 @@ window.addEventListener('orientationchange', () => setTimeout(syncViewportSize, 
 
 window.addEventListener('keydown', (e) => {
   if (e.code === 'Escape') {
-    toggleEscMenu();
+    if (charModal.classList.contains('open')) toggleCharModal(false);
+    else toggleEscMenu();
     return;
   }
-  if (escMenu.classList.contains('open')) return;
+  if (e.code === 'KeyP') {
+    toggleCharModal();
+    return;
+  }
+  if (escMenu.classList.contains('open') || charModal.classList.contains('open')) return;
   const isRepeat = keys.has(e.code);
   keys.add(e.code);
   if (e.code === 'Digit1') setTool('hand');
+  else if (e.code === 'KeyR') triggerCharacterSkill();
   else if (e.code === 'Digit2') setTool('firework');
   else if (e.code === 'Digit3') setTool('camera');
   else if (e.code === 'Digit4') setTool('pov');
@@ -1186,6 +1589,10 @@ document.querySelectorAll('.hotbar-slot').forEach((b) => b.addEventListener('cli
 document.getElementById('btn-esc-trigger').addEventListener('click', () => toggleEscMenu());
 document.getElementById('btn-close-esc').addEventListener('click', () => toggleEscMenu(false));
 escMenu.addEventListener('click', (e) => { if (e.target === escMenu) toggleEscMenu(false); });
+document.getElementById('btn-char-trigger').addEventListener('click', () => toggleCharModal(true));
+document.getElementById('btn-esc-char').addEventListener('click', () => toggleCharModal(true));
+document.getElementById('btn-close-char').addEventListener('click', () => toggleCharModal(false));
+charModal.addEventListener('click', (e) => { if (e.target === charModal) toggleCharModal(false); });
 document.getElementById('btn-exit-clean').addEventListener('click', () => document.body.classList.remove('hud-hidden'));
 document.getElementById('mm-toggle').addEventListener('click', () => document.getElementById('minimap-wrap').classList.toggle('collapsed'));
 document.getElementById('btn-close-inspector').addEventListener('click', () => inspectorEl.classList.remove('visible'));
@@ -1341,10 +1748,7 @@ const bindHold = (id, key) => {
 };
 bindHold('tbtn-up', 'up');
 bindHold('tbtn-down', 'down');
-document.getElementById('tbtn-use').addEventListener('click', () => {
-  if (activeTool === 'firework') launchCelebrationFirework();
-  else if (player.onGround && (cameraMode === '3p' || cameraMode === '1p')) { player.vz = 5.6; player.onGround = false; }
-});
+document.getElementById('tbtn-skill').addEventListener('click', () => triggerCharacterSkill());
 
 // ---------------------------------------------------------------------------
 // Main Animation Loop (Walk / Silky 3D Free-Flight / Rippling Water / Clouds)
@@ -1373,6 +1777,24 @@ function animate(now) {
   if (keys.has('KeyC') || keys.has('ControlLeft') || keys.has('ControlRight') || keys.has('KeyQ')) vertical -= 1;
   const isSprint = keys.has('ShiftLeft') || keys.has('ShiftRight');
   updateFireworks(dt);
+  updateDustBursts(dt);
+  updateSnapWave(dt);
+
+  // Advance active character skill timeline!
+  if (skillState.active) {
+    skillState.t += dt;
+    if (skillState.kind === 'thanos_snap' && !skillState.snapped && skillState.t >= 1.55) {
+      skillState.snapped = true;
+      executeThanosDestructionWave();
+    }
+    if (skillState.t >= skillState.duration) {
+      skillState.active = false;
+      skillState.t = 0;
+      if (avatar.gauntletLight) avatar.gauntletLight.intensity = 0.6;
+      if (avatar.stoneMats) avatar.stoneMats.forEach((sm) => { sm.emissiveIntensity = 1.8; });
+      resetCharacterJoints(avatar);
+    }
+  }
 
   if (cameraMode === 'drone') {
     const panSpeed = (isSprint ? 140 : 65) * dt;
@@ -1429,7 +1851,7 @@ function animate(now) {
     const p3 = campusToThree(player.x, player.y, player.z);
     if (cameraMode === '1p_fly') {
       // Unobstructed First-Person Flight camera!
-      const eye = new THREE.Vector3(p3.x, p3.y + 1.62, p3.z);
+      const eye = new THREE.Vector3(p3.x, p3.y + (avatar.eyeHeight || 1.62), p3.z);
       camera.position.copy(eye);
       const lookDir = new THREE.Vector3(
         -Math.sin(camState.yaw) * Math.cos(camState.pitch),
@@ -1508,7 +1930,44 @@ function animate(now) {
     avatar.root.position.copy(campusToThree(player.x, player.y, player.z));
     avatar.root.rotation.y = player.yaw;
 
-    if (player.speed > 0.3) {
+    if (skillState.active && player.speed < 0.8) {
+      // Active standing skill animations per character!
+      resetCharacterJoints(avatar);
+      if (skillState.kind === 'naiwa_kungfu') {
+        // Exact P2 Wide Horse-Stance Kung-Fu Pose!
+        const blend = Math.min(1.0, skillState.t * 7.5);
+        avatar.bodyGroup.position.y = -0.22 * blend;
+        avatar.bodyGroup.rotation.y = -0.14 * blend;
+        avatar.legL.rotation.set(0.42 * blend, 0, -0.62 * blend);
+        avatar.legR.rotation.set(0.42 * blend, 0, 0.62 * blend);
+        if (avatar.legL.userData.knee) avatar.legL.userData.knee.rotation.set(-0.62 * blend, 0, 0.56 * blend);
+        if (avatar.legR.userData.knee) avatar.legR.userData.knee.rotation.set(-0.62 * blend, 0, -0.56 * blend);
+        avatar.armR.rotation.set(0.45 * blend, 0, 0.42 * blend);
+        if (avatar.armR.userData.elbow) avatar.armR.userData.elbow.rotation.set(0.78 * blend, 0, -1.65 * blend);
+        avatar.armL.rotation.set(0.35 * blend, 0, -1.25 * blend);
+        if (avatar.armL.userData.elbow) avatar.armL.userData.elbow.rotation.set(0.55 * blend, 0, -0.78 * blend);
+        speedModeEl.textContent = '奶娃起势！';
+      } else if (skillState.kind === 'thanos_snap') {
+        // Raise LEFT Infinity Gauntlet proudly up beside shoulder -> bright flare -> Snap!
+        const lift = Math.min(1.0, skillState.t / 1.15);
+        const flick = skillState.snapped ? Math.max(0, 1 - (skillState.t - 1.55) * 4) * 0.25 : 0;
+        avatar.armL.rotation.set(1.52 * lift + flick, 0, -0.18 * lift);
+        if (avatar.armL.userData.elbow) avatar.armL.userData.elbow.rotation.set(1.18 * lift, 0, 0.18 * lift);
+        if (avatar.gauntletLight) avatar.gauntletLight.intensity = 0.5 + lift * 2.8;
+        if (avatar.stoneMats) avatar.stoneMats.forEach((sm) => { sm.emissiveIntensity = 1.6 + lift * 3.5; });
+        speedModeEl.textContent = '无限手套充能';
+      } else if (skillState.kind === 'doubao_cheer') {
+        const spin = Math.min(Math.PI * 2, (skillState.t / 0.85) * Math.PI * 2);
+        avatar.bodyGroup.rotation.y = spin;
+        avatar.armL.rotation.set(2.3, 0, -0.55);
+        avatar.armR.rotation.set(2.3, 0, 0.55);
+        speedModeEl.textContent = '元气比耶';
+      } else {
+        avatar.armR.rotation.set(2.45, 0, 0.45 + Math.sin(skillState.t * 10) * 0.28);
+        speedModeEl.textContent = '校园致意';
+      }
+    } else if (player.speed > 0.3) {
+      resetCharacterJoints(avatar);
       player.animPhase += dt * (isSprint ? 13.5 : 8.5);
       const amp = isSprint ? 0.85 : 0.48;
       const s = Math.sin(player.animPhase);
@@ -1516,6 +1975,10 @@ function animate(now) {
       avatar.legR.rotation.x = -s * amp;
       avatar.armL.rotation.x = -s * amp * 0.9;
       avatar.armR.rotation.x = s * amp * 0.9;
+      if (avatar.ponytail) {
+        avatar.ponytail.rotation.x = Math.abs(s) * 0.28 + (isSprint ? 0.35 : 0.12);
+        avatar.ponytail.rotation.z = Math.cos(player.animPhase) * 0.12;
+      }
       avatar.bodyGroup.position.y = Math.abs(Math.cos(player.animPhase)) * (isSprint ? 0.08 : 0.035);
       avatar.bodyGroup.rotation.x = isSprint ? -0.10 : -0.03;
       speedModeEl.textContent = isSprint ? '奔跑中' : '漫步中';
@@ -1524,14 +1987,23 @@ function animate(now) {
       avatar.legR.rotation.x *= 0.82;
       avatar.armL.rotation.x *= 0.82;
       avatar.armR.rotation.x *= 0.82;
+      avatar.legL.rotation.z *= 0.82;
+      avatar.legR.rotation.z *= 0.82;
+      avatar.armL.rotation.z *= 0.82;
+      avatar.armR.rotation.z *= 0.82;
+      if (avatar.armL.userData.elbow) avatar.armL.userData.elbow.rotation.set(0, 0, 0);
+      if (avatar.armR.userData.elbow) avatar.armR.userData.elbow.rotation.set(0, 0, 0);
+      if (avatar.legL.userData.knee) avatar.legL.userData.knee.rotation.set(0, 0, 0);
+      if (avatar.legR.userData.knee) avatar.legR.userData.knee.rotation.set(0, 0, 0);
       avatar.bodyGroup.position.y = Math.sin(now * 0.0025) * 0.015; // subtle breathing idle
       avatar.bodyGroup.rotation.x *= 0.82;
+      avatar.bodyGroup.rotation.y *= 0.82;
       speedModeEl.textContent = '站立';
     }
 
     const p3 = campusToThree(player.x, player.y, player.z);
     if (cameraMode === '1p') {
-      const eye = new THREE.Vector3(p3.x, p3.y + 1.62, p3.z);
+      const eye = new THREE.Vector3(p3.x, p3.y + (avatar.eyeHeight || 1.62), p3.z);
       camera.position.copy(eye);
       const lookDir = new THREE.Vector3(
         -Math.sin(camState.yaw) * Math.cos(camState.pitch),
@@ -1540,7 +2012,7 @@ function animate(now) {
       );
       camera.lookAt(eye.clone().add(lookDir));
     } else {
-      const target = new THREE.Vector3(p3.x, p3.y + 2.25, p3.z);
+      const target = new THREE.Vector3(p3.x, p3.y + (avatar.camTargetY || 2.25), p3.z);
       const dist = camState.dist;
       const desiredPos = new THREE.Vector3(
         target.x + Math.sin(camState.yaw) * Math.cos(camState.pitch) * dist,
@@ -1568,14 +2040,15 @@ function animate(now) {
   drawMinimap();
   updateLabels();
 
-  // Fast direct render in Balanced Daytime; Composer + Bloom in Sunset/Night or Ultra Quality!
-  const useComposer = ultraQuality || WEATHERS[weatherIdx].night;
+  // Fast direct render in Balanced Daytime; Composer + Bloom in Sunset/Night, Thanos Void, or Ultra Quality!
+  const useComposer = ultraQuality || WEATHERS[weatherIdx].night || worldDestroyed;
   if (useComposer) composer.render();
   else renderer.render(scene, camera);
 }
 
 async function init() {
   try {
+    buildCharacterGrid();
     progressFill.style.width = '18%';
     loadingText.textContent = '正在加载校园底图配置…';
     const resp = await fetch('../data/campus_layout.json');
@@ -1661,6 +2134,45 @@ async function init() {
     });
     scene.add(campusModelGroup);
 
+    // Pre-index campus structures vs ground surfaces for 灭建国 Infinity Snap & Time Stone Restore!
+    campusTargets = [];
+    groundTargets = [];
+    const seenGroundMats = new Set();
+    const isGroundObj = (name) => (
+      name.startsWith('ground_') || name === 'sports_zone' || name === 'Soccer_Pitch_Textured'
+      || name.startsWith('Basketball_Court') || name === 'Qingpu_SouthGate_Markings' || name === 'Shengde_Pond_Water'
+    );
+    const boxTmp = new THREE.Box3();
+    for (const child of campusModelGroup.children) {
+      if (isGroundObj(child.name || '')) {
+        child.traverse((o) => {
+          if (o.isMesh && o.material) {
+            const mats = Array.isArray(o.material) ? o.material : [o.material];
+            for (const m of mats) {
+              if (!seenGroundMats.has(m)) {
+                seenGroundMats.add(m);
+                groundTargets.push({ mat: m, origColor: m.color ? m.color.clone() : null });
+              }
+            }
+          }
+        });
+      } else {
+        boxTmp.setFromObject(child);
+        const center3 = new THREE.Vector3();
+        const span = new THREE.Vector3();
+        boxTmp.getCenter(center3);
+        boxTmp.getSize(span);
+        campusTargets.push({
+          obj: child,
+          center3,
+          span,
+          origScale: child.scale.clone(),
+          distFromOrigin: 0,
+          vanishing: false,
+        });
+      }
+    }
+
     // Load genuine CC0 photo-scanned 3D botanical tree prototypes ONCE & render ~180 trees via GPU InstancedMesh!
     try {
       loadingText.textContent = '正在 GPU 实例化真实 3D 树木生态…';
@@ -1743,7 +2255,14 @@ async function init() {
           if (instMesh.instanceColor) instMesh.instanceColor.needsUpdate = true;
           instMesh.computeBoundingSphere();
           treeGroup.add(instMesh);
-          instancedTreeParts.push({ mesh: instMesh, isFoliage, baseColors });
+          instancedTreeParts.push({
+            mesh: instMesh,
+            isFoliage,
+            baseColors,
+            items: list,
+            dists: new Float32Array(list.length),
+            vanished: new Uint8Array(list.length),
+          });
         }
       }
       scene.add(treeGroup);
@@ -1753,6 +2272,7 @@ async function init() {
 
     window.__CAMPUS_APP__ = {
       layout, player, camState, teleportTo, setCameraMode,
+      switchCharacter, triggerCharacterSkill, toggleCharModal,
       toggleSatellite, toggleLabels, applyWeather, toggleQuality, resolveCollisions, getGroundHeight,
     };
 

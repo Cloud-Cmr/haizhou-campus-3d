@@ -4,11 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>江苏省海州高级中学（青圃路校区）· 3D 校园漫游</title>
-  <link rel="manifest" href="../manifest.json" />
-  <meta name="theme-color" content="#0d1522" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="apple-touch-icon" href="../icons/icon-192.png" />
   <link rel="stylesheet" href="./styles.css" />
   <script type="importmap">
     {
@@ -36,8 +31,10 @@
   <!-- Clean Photo Mode Restore Button -->
   <button id="btn-exit-clean" class="pill-btn glass">👁️ 显示界面 (U)</button>
 
-  <!-- Minimal Top-Left Menu Trigger (Everything else tucked inside Esc Menu!) -->
+  <!-- Minimal Top-Left Menu + Character Switcher Triggers -->
   <button id="btn-esc-trigger" class="pill-btn glass hud-el">☰ 菜单 (Esc)</button>
+  <button id="btn-char-trigger" class="pill-btn glass hud-el">🧑 切换角色 · 海高校服男</button>
+  <audio id="snap-audio" src="./audio/snap_voice.mp3" preload="auto"></audio>
 
   <!-- Preserved Top-Right Compact Minimap -->
   <div id="minimap-wrap" class="glass hud-el">
@@ -74,7 +71,7 @@
       <button class="touch-btn" id="tbtn-up" title="上升">⬆</button>
       <button class="touch-btn" id="tbtn-fly" title="起飞/降落">🕊️</button>
       <button class="touch-btn" id="tbtn-down" title="下降">⬇</button>
-      <button class="touch-btn accent" id="tbtn-use" title="使用当前工具">✨</button>
+      <button class="touch-btn skill" id="tbtn-skill" title="角色技能">⚡</button>
     </div>
   </div>
 
@@ -85,6 +82,11 @@
         <span class="slot-num">1</span>
         <span class="slot-ico">✋</span>
         <span class="slot-lbl">空手</span>
+      </button>
+      <button class="hotbar-slot skill-slot" data-tool="skill" id="slot-skill">
+        <span class="slot-num">R</span>
+        <span class="slot-ico" id="slot-skill-ico">👋</span>
+        <span class="slot-lbl" id="slot-skill-lbl">挥手致意</span>
       </button>
       <button class="hotbar-slot" data-tool="firework">
         <span class="slot-num">2</span>
@@ -101,8 +103,27 @@
         <span class="slot-ico">👁️</span>
         <span class="slot-lbl">切视角</span>
       </button>
+      <button class="hotbar-slot" data-tool="chars">
+        <span class="slot-num">P</span>
+        <span class="slot-ico">🧑‍🎓</span>
+        <span class="slot-lbl">换角色</span>
+      </button>
     </div>
     <div id="key-hints-bar" class="glass"></div>
+  </div>
+
+  <!-- Character Selection Modal Overlay -->
+  <div id="char-modal">
+    <div class="char-panel glass">
+      <div class="esc-head">
+        <div>
+          <div class="esc-title">🧑‍🎓 选择出战角色（支持随时切换）</div>
+          <div class="esc-sub">选择不同角色进入校园 · 按 <kbd>R</kbd> 或底部技能栏释放专属动作/特效</div>
+        </div>
+        <button class="pill-btn active" id="btn-close-char">返回校园 (P)</button>
+      </div>
+      <div id="char-grid" class="char-grid"></div>
+    </div>
   </div>
 
   <!-- Esc Pause Menu Overlay (All Landmarks, Weather, Camera Modes, Settings & Help!) -->
@@ -139,6 +160,10 @@
         <div class="esc-col">
           <div class="esc-sec-title">⚙️ 画质与核对设置</div>
           <div class="setting-row">
+            <span>出战角色 (P)</span>
+            <button class="pill-btn active" id="btn-esc-char">切换角色…</button>
+          </div>
+          <div class="setting-row">
             <span>画质档位</span>
             <button class="pill-btn" id="btn-quality">均衡高清（流畅）</button>
           </div>
@@ -159,8 +184,8 @@
           <div class="esc-tips">
             <div><kbd>WASD</kbd> 移动 · <kbd>Shift</kbd> 加速 · <kbd>Space</kbd> 跳跃</div>
             <div><b>双击 <kbd>Space</kbd></b> 或按 <kbd>F</kbd> 一键起飞 / 降落</div>
-            <div>飞行中：<kbd>Space</kbd> 上升 · <kbd>C</kbd>/<kbd>Ctrl</kbd> 下降</div>
-            <div><kbd>1</kbd>~<kbd>4</kbd> 切换底部工具栏 · <kbd>U</kbd> 纯净视图</div>
+            <div><kbd>P</kbd> 打开角色选择 · <kbd>R</kbd> 释放当前角色技能</div>
+            <div><kbd>1</kbd>~<kbd>4</kbd> 切换工具 · <kbd>U</kbd> 纯净视图</div>
           </div>
         </div>
       </div>
@@ -168,6 +193,5 @@
   </div>
 
   <script type="module" src="./app.js"></script>
-  <script>if("serviceWorker"in navigator&&location.protocol.startsWith("http")){navigator.serviceWorker.register("../sw.js").catch(()=>{});}</script>
 </body>
 </html>
