@@ -1185,6 +1185,15 @@ document.getElementById('btn-quality').addEventListener('click', () => toggleQua
 // Mobile Touch Joystick + Right-Screen Look/Pinch + Touch Action Buttons (for Android/iOS!)
 if ('ontouchstart' in window || navigator.maxTouchPoints > 0) {
   document.body.classList.add('is-touch');
+  // Prefer landscape orientation on mobile once user interacts (browser Fullscreen/Orientation API)
+  const tryLandscape = () => {
+    try {
+      if (screen.orientation && screen.orientation.lock) {
+        screen.orientation.lock('landscape').catch(() => {});
+      }
+    } catch (_) {}
+  };
+  window.addEventListener('touchstart', tryLandscape, { once: true, passive: true });
 }
 const joyZone = document.getElementById('touch-joy-zone');
 const joyKnob = document.getElementById('touch-joy-knob');
@@ -1516,7 +1525,7 @@ async function init() {
     loadingText.textContent = '正在下载 Blender 精修 3D 校园模型…';
     const loader = new GLTFLoader();
     const dracoLoader = new DRACOLoader();
-    dracoLoader.setDecoderPath('./node_modules/three/examples/jsm/libs/draco/gltf/');
+    dracoLoader.setDecoderPath('./vendor/three/examples/jsm/libs/draco/gltf/');
     loader.setDRACOLoader(dracoLoader);
     const gltf = await loader.loadAsync('../assets/campus_qingpu_refined.glb', (xhr) => {
       if (xhr.total > 0) {
