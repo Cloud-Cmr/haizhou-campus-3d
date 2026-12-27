@@ -396,11 +396,125 @@ function createStudentAvatar() {
 }
 
 // ---------------------------------------------------------------------------
-// Dynamic 5-Character System (Male/Female Haizhou Student, 奶娃, 灭建国, 豆包)
+// Dynamic 5-Character System (Real GLBs for 灭建国, 奶娃, 豆包 V14!)
 // ---------------------------------------------------------------------------
 let activeCharId = 'male_student';
 let avatar = createCharacterRig(activeCharId);
 scene.add(avatar.root);
+let charGltfLoader = null;
+const realCharCache = new Map(); // charId -> THREE.Group (cloned template)
+
+async function loadExternalCharTemplate(charId) {
+  if (realCharCache.has(charId)) return realCharCache.get(charId);
+  if (!charGltfLoader) return null;
+  const map = {
+    miejianguo: '../assets/chars/thanos.glb',
+    naiwa: '../assets/chars/naiwa.glb',
+    doubao: '../assets/chars/doubao_head.glb',
+  };
+  const url = map[charId];
+  if (!url) return null;
+  try {
+    const gltf = await charGltfLoader.loadAsync(url);
+    const tpl = gltf.scene;
+    tpl.traverse((o) => {
+      if (o.isMesh) {
+        o.castShadow = true;
+        o.receiveShadow = true;
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        for (const m of mats) {
+          if (m.map) m.map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+          if (m.name && m.name.toLowerCase().includes('stone')) {
+            m.emissiveIntensity = 3.2;
+          }
+          if (charId === 'naiwa' && m.name && m.name.toLowerCase().includes('yellow')) {
+            m.vertexColors = true;
+            m.roughness = 0.44;
+          }
+        }
+      }
+    });
+    realCharCache.set(charId, tpl);
+    return tpl;
+  } catch (err) {
+    console.warn(`External GLB fallback for ${charId}:`, err);
+    return null;
+  }
+}
+
+function attachRealGlbToAvatar(charId, tpl) {
+  if (!tpl) return;
+  const model = tpl.clone(true);
+  if (charId === 'miejianguo') {
+    // Full Fortnite-Thanos replaces procedural body!
+    avatar.bodyGroup.clear();
+    model.scale.setScalar(1.0);
+    // Blender -Y exports to Three.js +Z -> rotate PI so front faces -Z (campus forward)!
+    model.rotation.y = Math.PI;
+    const stoneMats = [];
+    model.traverse((o) => {
+      if (o.isMesh && o.material) {
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        for (const m of mats) {
+          if (m.name && m.name.toLowerCase().includes('stone')) stoneMats.push(m);
+        }
+      }
+    });
+    const gl = new THREE.PointLight(0xffcf60, 0.8, 8.0, 1.5);
+    gl.position.set(-0.52, 1.15, -0.25);
+    model.add(gl);
+    avatar.bodyGroup.add(model);
+    avatar.isRealGlb = true;
+    avatar.realModel = model;
+    avatar.stoneMats = stoneMats;
+    avatar.gauntletLight = gl;
+  } else if (charId === 'naiwa') {
+    // Exact-P1 sculpted Naiwa GLB (0.08 MB!) replaces procedural body!
+    avatar.bodyGroup.clear();
+    model.rotation.y = Math.PI;
+    avatar.bodyGroup.add(model);
+    avatar.isRealGlb = true;
+    avatar.realModel = model;
+  } else if (charId === 'doubao') {
+    // Real Pixar-grade Doubao V14 sculpted head & hair replaces procedural headGroup!
+    avatar.headGroup.clear();
+    model.traverse((o) => {
+      if (o.name && o.name.toLowerCase().includes('closed')) o.visible = false;
+    });
+    model.rotation.y = Math.PI;
+    model.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(model);
+    const size = new THREE.Vector3();
+    const center = new THREE.Vector3();
+    box.getSize(size);
+    box.getCenter(center);
+    const sc = 0.56 / Math.max(size.y, 1e-4);
+    const wrap = new THREE.Group();
+    model.scale.setScalar(sc);
+    // Seat sculpted neck neatly inside the black crew-neck tee (no double neck!)
+    model.position.set(-center.x * sc, -box.min.y * sc - 0.39, -center.z * sc);
+    wrap.add(model);
+    // Add crisp glossy dark-brown anime eyes + catchlights (ensuring bright sparkling eyes in WebGL!)
+    const mEyeW = new THREE.MeshStandardMaterial({ color: 0xfefefe, roughness: 0.25 });
+    const mIris = new THREE.MeshStandardMaterial({ color: 0x26120c, roughness: 0.12, metalness: 0.20 });
+    const mGlint = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    for (const ex of [-0.052, 0.052]) {
+      const sclera = new THREE.Mesh(new THREE.SphereGeometry(0.030, 14, 12), mEyeW);
+      sclera.scale.set(1.08, 0.92, 0.36);
+      sclera.position.set(ex, 0.018, -0.146);
+      wrap.add(sclera);
+      const iris = new THREE.Mesh(new THREE.SphereGeometry(0.023, 14, 12), mIris);
+      iris.scale.set(0.98, 1.06, 0.38);
+      iris.position.set(ex, 0.018, -0.154);
+      wrap.add(iris);
+      const gl1 = new THREE.Mesh(new THREE.SphereGeometry(0.0085, 8, 8), mGlint);
+      gl1.position.set(ex - 0.006, 0.027, -0.163);
+      wrap.add(gl1);
+    }
+    avatar.headGroup.add(wrap);
+    avatar.isRealHeadGlb = true;
+  }
+}
 
 const skillState = {
   active: false,
@@ -462,6 +576,17 @@ function switchCharacter(charId) {
   updateCharacterUI();
   toggleCharModal(false);
   showToast(`✨ 已切换角色：${meta.icon} ${meta.name}（按 R 释放技能：${meta.skillName}）`);
+
+  if (charId === 'miejianguo' || charId === 'naiwa' || charId === 'doubao') {
+    const cached = realCharCache.get(charId);
+    if (cached) {
+      attachRealGlbToAvatar(charId, cached);
+    } else {
+      loadExternalCharTemplate(charId).then((tpl) => {
+        if (tpl && activeCharId === charId) attachRealGlbToAvatar(charId, tpl);
+      });
+    }
+  }
 }
 
 function buildCharacterGrid() {
@@ -1932,29 +2057,42 @@ function animate(now) {
 
     if (skillState.active && player.speed < 0.8) {
       // Active standing skill animations per character!
-      resetCharacterJoints(avatar);
+      if (!avatar.isRealGlb) resetCharacterJoints(avatar);
       if (skillState.kind === 'naiwa_kungfu') {
-        // Exact P2 Wide Horse-Stance Kung-Fu Pose!
-        const blend = Math.min(1.0, skillState.t * 7.5);
-        avatar.bodyGroup.position.y = -0.22 * blend;
-        avatar.bodyGroup.rotation.y = -0.14 * blend;
-        avatar.legL.rotation.set(0.42 * blend, 0, -0.62 * blend);
-        avatar.legR.rotation.set(0.42 * blend, 0, 0.62 * blend);
-        if (avatar.legL.userData.knee) avatar.legL.userData.knee.rotation.set(-0.62 * blend, 0, 0.56 * blend);
-        if (avatar.legR.userData.knee) avatar.legR.userData.knee.rotation.set(-0.62 * blend, 0, -0.56 * blend);
-        avatar.armR.rotation.set(0.45 * blend, 0, 0.42 * blend);
-        if (avatar.armR.userData.elbow) avatar.armR.userData.elbow.rotation.set(0.78 * blend, 0, -1.65 * blend);
-        avatar.armL.rotation.set(0.35 * blend, 0, -1.25 * blend);
-        if (avatar.armL.userData.elbow) avatar.armL.userData.elbow.rotation.set(0.55 * blend, 0, -0.78 * blend);
+        if (avatar.isRealGlb && avatar.realModel) {
+          // Sculpted real Naiwa P2 wide squat & martial arts bounce!
+          const blend = Math.min(1.0, skillState.t * 7.5);
+          avatar.bodyGroup.position.y = -0.06 * blend;
+          avatar.bodyGroup.rotation.set(0.10 * blend, -0.28 * blend, 0.08 * blend);
+          avatar.bodyGroup.scale.set(1.0 + 0.14 * blend, 1.0 - 0.16 * blend, 1.0 + 0.08 * blend);
+        } else {
+          const blend = Math.min(1.0, skillState.t * 7.5);
+          avatar.bodyGroup.position.y = -0.22 * blend;
+          avatar.bodyGroup.rotation.y = -0.14 * blend;
+          avatar.legL.rotation.set(0.42 * blend, 0, -0.62 * blend);
+          avatar.legR.rotation.set(0.42 * blend, 0, 0.62 * blend);
+          if (avatar.legL.userData.knee) avatar.legL.userData.knee.rotation.set(-0.62 * blend, 0, 0.56 * blend);
+          if (avatar.legR.userData.knee) avatar.legR.userData.knee.rotation.set(-0.62 * blend, 0, -0.56 * blend);
+          avatar.armR.rotation.set(0.45 * blend, 0, 0.42 * blend);
+          if (avatar.armR.userData.elbow) avatar.armR.userData.elbow.rotation.set(0.78 * blend, 0, -1.65 * blend);
+          avatar.armL.rotation.set(0.35 * blend, 0, -1.25 * blend);
+          if (avatar.armL.userData.elbow) avatar.armL.userData.elbow.rotation.set(0.55 * blend, 0, -0.78 * blend);
+        }
         speedModeEl.textContent = '奶娃起势！';
       } else if (skillState.kind === 'thanos_snap') {
-        // Raise LEFT Infinity Gauntlet proudly up beside shoulder -> bright flare -> Snap!
         const lift = Math.min(1.0, skillState.t / 1.15);
-        const flick = skillState.snapped ? Math.max(0, 1 - (skillState.t - 1.55) * 4) * 0.25 : 0;
-        avatar.armL.rotation.set(1.52 * lift + flick, 0, -0.18 * lift);
-        if (avatar.armL.userData.elbow) avatar.armL.userData.elbow.rotation.set(1.18 * lift, 0, 0.18 * lift);
-        if (avatar.gauntletLight) avatar.gauntletLight.intensity = 0.5 + lift * 2.8;
-        if (avatar.stoneMats) avatar.stoneMats.forEach((sm) => { sm.emissiveIntensity = 1.6 + lift * 3.5; });
+        if (avatar.isRealGlb) {
+          // Real Fortnite-Thanos heroic hover/lean + blazing 6 Infinity Stones!
+          avatar.bodyGroup.position.y = 0.22 * lift;
+          avatar.bodyGroup.rotation.x = -0.06 * lift;
+          avatar.bodyGroup.rotation.y = Math.sin(skillState.t * 1.4) * 0.14;
+        } else {
+          const flick = skillState.snapped ? Math.max(0, 1 - (skillState.t - 1.55) * 4) * 0.25 : 0;
+          avatar.armL.rotation.set(1.52 * lift + flick, 0, -0.18 * lift);
+          if (avatar.armL.userData.elbow) avatar.armL.userData.elbow.rotation.set(1.18 * lift, 0, 0.18 * lift);
+        }
+        if (avatar.gauntletLight) avatar.gauntletLight.intensity = 0.6 + lift * 4.5;
+        if (avatar.stoneMats) avatar.stoneMats.forEach((sm) => { sm.emissiveIntensity = 2.0 + lift * 6.0; });
         speedModeEl.textContent = '无限手套充能';
       } else if (skillState.kind === 'doubao_cheer') {
         const spin = Math.min(Math.PI * 2, (skillState.t / 0.85) * Math.PI * 2);
@@ -1967,37 +2105,52 @@ function animate(now) {
         speedModeEl.textContent = '校园致意';
       }
     } else if (player.speed > 0.3) {
-      resetCharacterJoints(avatar);
       player.animPhase += dt * (isSprint ? 13.5 : 8.5);
       const amp = isSprint ? 0.85 : 0.48;
       const s = Math.sin(player.animPhase);
-      avatar.legL.rotation.x = s * amp;
-      avatar.legR.rotation.x = -s * amp;
-      avatar.armL.rotation.x = -s * amp * 0.9;
-      avatar.armR.rotation.x = s * amp * 0.9;
-      if (avatar.ponytail) {
-        avatar.ponytail.rotation.x = Math.abs(s) * 0.28 + (isSprint ? 0.35 : 0.12);
-        avatar.ponytail.rotation.z = Math.cos(player.animPhase) * 0.12;
+      if (avatar.isRealGlb) {
+        // Cute energetic bounce + forward lean + waddle sway for real GLB Thanos & Naiwa!
+        avatar.bodyGroup.scale.set(1, 1, 1);
+        avatar.bodyGroup.position.y = Math.abs(Math.sin(player.animPhase)) * (isSprint ? 0.14 : 0.08);
+        avatar.bodyGroup.rotation.set(isSprint ? -0.10 : -0.05, 0, s * 0.06);
+      } else {
+        resetCharacterJoints(avatar);
+        avatar.legL.rotation.x = s * amp;
+        avatar.legR.rotation.x = -s * amp;
+        avatar.armL.rotation.x = -s * amp * 0.9;
+        avatar.armR.rotation.x = s * amp * 0.9;
+        if (avatar.ponytail) {
+          avatar.ponytail.rotation.x = Math.abs(s) * 0.28 + (isSprint ? 0.35 : 0.12);
+          avatar.ponytail.rotation.z = Math.cos(player.animPhase) * 0.12;
+        }
+        avatar.bodyGroup.position.y = Math.abs(Math.cos(player.animPhase)) * (isSprint ? 0.08 : 0.035);
+        avatar.bodyGroup.rotation.x = isSprint ? -0.10 : -0.03;
       }
-      avatar.bodyGroup.position.y = Math.abs(Math.cos(player.animPhase)) * (isSprint ? 0.08 : 0.035);
-      avatar.bodyGroup.rotation.x = isSprint ? -0.10 : -0.03;
       speedModeEl.textContent = isSprint ? '奔跑中' : '漫步中';
     } else {
-      avatar.legL.rotation.x *= 0.82;
-      avatar.legR.rotation.x *= 0.82;
-      avatar.armL.rotation.x *= 0.82;
-      avatar.armR.rotation.x *= 0.82;
-      avatar.legL.rotation.z *= 0.82;
-      avatar.legR.rotation.z *= 0.82;
-      avatar.armL.rotation.z *= 0.82;
-      avatar.armR.rotation.z *= 0.82;
-      if (avatar.armL.userData.elbow) avatar.armL.userData.elbow.rotation.set(0, 0, 0);
-      if (avatar.armR.userData.elbow) avatar.armR.userData.elbow.rotation.set(0, 0, 0);
-      if (avatar.legL.userData.knee) avatar.legL.userData.knee.rotation.set(0, 0, 0);
-      if (avatar.legR.userData.knee) avatar.legR.userData.knee.rotation.set(0, 0, 0);
-      avatar.bodyGroup.position.y = Math.sin(now * 0.0025) * 0.015; // subtle breathing idle
-      avatar.bodyGroup.rotation.x *= 0.82;
-      avatar.bodyGroup.rotation.y *= 0.82;
+      if (avatar.isRealGlb) {
+        avatar.bodyGroup.scale.lerp(new THREE.Vector3(1, 1, 1), Math.min(1, dt * 10));
+        avatar.bodyGroup.position.y = Math.sin(now * 0.0025) * 0.015;
+        avatar.bodyGroup.rotation.x *= 0.85;
+        avatar.bodyGroup.rotation.y *= 0.85;
+        avatar.bodyGroup.rotation.z *= 0.85;
+      } else {
+        avatar.legL.rotation.x *= 0.82;
+        avatar.legR.rotation.x *= 0.82;
+        avatar.armL.rotation.x *= 0.82;
+        avatar.armR.rotation.x *= 0.82;
+        avatar.legL.rotation.z *= 0.82;
+        avatar.legR.rotation.z *= 0.82;
+        avatar.armL.rotation.z *= 0.82;
+        avatar.armR.rotation.z *= 0.82;
+        if (avatar.armL.userData.elbow) avatar.armL.userData.elbow.rotation.set(0, 0, 0);
+        if (avatar.armR.userData.elbow) avatar.armR.userData.elbow.rotation.set(0, 0, 0);
+        if (avatar.legL.userData.knee) avatar.legL.userData.knee.rotation.set(0, 0, 0);
+        if (avatar.legR.userData.knee) avatar.legR.userData.knee.rotation.set(0, 0, 0);
+        avatar.bodyGroup.position.y = Math.sin(now * 0.0025) * 0.015; // subtle breathing idle
+        avatar.bodyGroup.rotation.x *= 0.82;
+        avatar.bodyGroup.rotation.y *= 0.82;
+      }
       speedModeEl.textContent = '站立';
     }
 
@@ -2062,6 +2215,7 @@ async function init() {
     const dracoLoader = new DRACOLoader();
     dracoLoader.setDecoderPath('./vendor/three/examples/jsm/libs/draco/gltf/');
     loader.setDRACOLoader(dracoLoader);
+    charGltfLoader = loader;
     const gltf = await loader.loadAsync('../assets/campus_qingpu_refined.glb', (xhr) => {
       if (xhr.total > 0) {
         const pct = Math.min(92, 30 + Math.round((xhr.loaded / xhr.total) * 62));
@@ -2298,8 +2452,14 @@ async function init() {
 
     progressFill.style.width = '100%';
     loadingMask.classList.add('hidden');
-    showToast('欢迎来到海州高级中学！按 F 一键起飞，按 H 查看全部操作提示');
+    showToast('欢迎来到海州高级中学！按 P 切换 5 位角色，按 R 释放技能');
     animate(performance.now());
+    // Silently preload the 3 high-detail community character GLBs in background for instant switching!
+    Promise.all([
+      loadExternalCharTemplate('naiwa'),
+      loadExternalCharTemplate('doubao'),
+      loadExternalCharTemplate('miejianguo'),
+    ]).catch(() => {});
   } catch (err) {
     console.error(err);
     loadingText.textContent = `加载失败：${err.message}`;
