@@ -833,10 +833,53 @@ body.is-touch #touch-controls {
   border-color: rgba(155, 212, 255, 0.85);
 }
 
+/* Mobile Force-Landscape Rotation when held vertically in Mobile Browser / WeChat! */
+html, body {
+  touch-action: none;
+  overscroll-behavior: none;
+}
+
+body.force-landscape {
+  position: fixed;
+  top: 0;
+  left: 100vw;
+  width: 100vh;
+  height: 100vw;
+  transform-origin: top left;
+  transform: rotate(90deg);
+  overflow: hidden;
+}
+
+body.force-landscape #viewport,
+body.force-landscape #viewport canvas,
+body.force-landscape #labels-layer,
+body.force-landscape #loading-mask,
+body.force-landscape #esc-menu,
+body.force-landscape #touch-controls {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+body.force-landscape #btn-esc-trigger,
+body.force-landscape #minimap-wrap,
+body.force-landscape #inspector,
+body.force-landscape #hotbar-wrap,
+body.force-landscape #touch-joy-zone,
+body.force-landscape #touch-actions,
+body.force-landscape #toast,
+body.force-landscape #btn-exit-clean {
+  position: absolute !important;
+}
+
 @media (max-width: 860px) {
   .esc-grid { grid-template-columns: 1fr; }
-  #minimap-wrap { width: 158px; padding: 6px; }
-  #minimap { width: 146px; height: 86px; }
+  #minimap-wrap { width: 148px; padding: 5px; top: 10px; right: 10px; }
+  #minimap { width: 138px; height: 80px; }
   #key-hints-bar { display: none; }
-  .hotbar-slot { width: 58px; height: 52px; }
+  .hotbar-slot { width: 54px; height: 48px; }
+  #touch-joy-zone { left: 22px; bottom: 22px; width: 116px; height: 116px; }
+  #touch-actions { right: 20px; bottom: 22px; gap: 8px; }
+  .touch-btn { width: 50px; height: 50px; font-size: 18px; }
 }

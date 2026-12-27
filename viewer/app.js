@@ -1000,7 +1000,7 @@ function drawMinimap() {
 }
 
 function updateLabels() {
-  const w = window.innerWidth, h = window.innerHeight;
+  const { w, h } = getViewSize();
   const tmp = new THREE.Vector3();
   const camFwd = new THREE.Vector3();
   const toLbl = new THREE.Vector3();
@@ -1040,12 +1040,25 @@ function updateLabels() {
 // ---------------------------------------------------------------------------
 // Input & UI Event Bindings
 // ---------------------------------------------------------------------------
-window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
+let isForceLandscape = false;
+function getViewSize() {
+  if (isForceLandscape) return { w: window.innerHeight, h: window.innerWidth };
+  return { w: window.innerWidth, h: window.innerHeight };
+}
+
+function syncViewportSize() {
+  const isTouchDev = ('ontouchstart' in window || navigator.maxTouchPoints > 0);
+  isForceLandscape = isTouchDev && (window.innerHeight > window.innerWidth);
+  document.body.classList.toggle('force-landscape', isForceLandscape);
+  const { w, h } = getViewSize();
+  camera.aspect = w / h;
   camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  composer.setSize(window.innerWidth, window.innerHeight);
-});
+  renderer.setSize(w, h);
+  composer.setSize(w, h);
+}
+
+window.addEventListener('resize', syncViewportSize);
+window.addEventListener('orientationchange', () => setTimeout(syncViewportSize, 120));
 
 window.addEventListener('keydown', (e) => {
   if (e.code === 'Escape') {
@@ -1182,38 +1195,57 @@ document.getElementById('sat-opacity').addEventListener('input', (e) => {
 document.getElementById('btn-labels').addEventListener('click', () => toggleLabels());
 document.getElementById('btn-quality').addEventListener('click', () => toggleQuality());
 
-// Mobile Touch Joystick + Right-Screen Look/Pinch + Touch Action Buttons (for Android/iOS!)
+// Mobile Touch Joystick + Simultaneous Right-Thumb Look/Pinch + Auto Force-Landscape!
 if ('ontouchstart' in window || navigator.maxTouchPoints > 0) {
   document.body.classList.add('is-touch');
-  // Prefer landscape orientation on mobile once user interacts (browser Fullscreen/Orientation API)
+  syncViewportSize();
+  // Also request native hardware landscape lock when user interacts on Android Chrome/Edge
   const tryLandscape = () => {
     try {
-      if (screen.orientation && screen.orientation.lock) {
+      if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
+        document.documentElement.requestFullscreen().then(() => {
+          if (screen.orientation && screen.orientation.lock) {
+            screen.orientation.lock('landscape').catch(() => {});
+          }
+        }).catch(() => {});
+      } else if (screen.orientation && screen.orientation.lock) {
         screen.orientation.lock('landscape').catch(() => {});
       }
     } catch (_) {}
   };
   window.addEventListener('touchstart', tryLandscape, { once: true, passive: true });
 }
+
+// Convert screen touch delta into logical landscape viewport delta (handles CSS 90deg auto-rotation seamlessly!)
+function mapTouchDelta(rawDx, rawDy) {
+  return isForceLandscape ? { dx: rawDy, dy: -rawDx } : { dx: rawDx, dy: rawDy };
+}
+
 const joyZone = document.getElementById('touch-joy-zone');
 const joyKnob = document.getElementById('touch-joy-knob');
 let joyTouchId = null;
+let joyOrigin = { x: 0, y: 0 };
 let lookTouchId = null;
 let lookLast = { x: 0, y: 0 };
 let pinchDist0 = 0;
 
 joyZone.addEventListener('touchstart', (e) => {
+  if (joyTouchId !== null) return;
   const t = e.changedTouches[0];
   joyTouchId = t.identifier;
+  const r = joyZone.getBoundingClientRect();
+  joyOrigin = { x: r.left + r.width * 0.5, y: r.top + r.height * 0.5 };
   e.preventDefault();
+  e.stopPropagation();
 }, { passive: false });
+
 joyZone.addEventListener('touchmove', (e) => {
   for (const t of e.changedTouches) {
     if (t.identifier !== joyTouchId) continue;
-    const r = joyZone.getBoundingClientRect();
-    const dx = t.clientX - (r.left + r.width / 2);
-    const dy = t.clientY - (r.top + r.height / 2);
-    const maxR = r.width * 0.42;
+    const rawDx = t.clientX - joyOrigin.x;
+    const rawDy = t.clientY - joyOrigin.y;
+    const { dx, dy } = mapTouchDelta(rawDx, rawDy);
+    const maxR = 48;
     const d = Math.hypot(dx, dy);
     const clamp = d > maxR ? maxR / d : 1;
     const cx = dx * clamp, cy = dy * clamp;
@@ -1221,13 +1253,16 @@ joyZone.addEventListener('touchmove', (e) => {
     touchState.joyX = cx / maxR;
     touchState.joyY = -cy / maxR;
     e.preventDefault();
+    e.stopPropagation();
   }
 }, { passive: false });
+
 const resetJoy = (e) => {
   for (const t of e.changedTouches) {
     if (t.identifier === joyTouchId) {
       joyTouchId = null;
-      touchState.joyX = 0; touchState.joyY = 0;
+      touchState.joyX = 0;
+      touchState.joyY = 0;
       joyKnob.style.transform = 'translate(-50%, -50%)';
     }
   }
@@ -1235,36 +1270,61 @@ const resetJoy = (e) => {
 joyZone.addEventListener('touchend', resetJoy);
 joyZone.addEventListener('touchcancel', resetJoy);
 
+// Use e.targetTouches (ONLY touches on the 3D canvas!) so left joystick + right camera drag work 100% simultaneously!
+renderer.domElement.style.touchAction = 'none';
 renderer.domElement.addEventListener('touchstart', (e) => {
-  if (e.touches.length === 2) {
-    pinchDist0 = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
-  } else if (e.changedTouches.length === 1) {
-    lookTouchId = e.changedTouches[0].identifier;
-    lookLast = { x: e.changedTouches[0].clientX, y: e.changedTouches[0].clientY };
+  const canvasTouches = Array.from(e.targetTouches).filter((t) => t.identifier !== joyTouchId);
+  if (canvasTouches.length >= 2) {
+    lookTouchId = null;
+    pinchDist0 = Math.hypot(canvasTouches[0].clientX - canvasTouches[1].clientX, canvasTouches[0].clientY - canvasTouches[1].clientY);
+  } else if (canvasTouches.length === 1 && lookTouchId === null) {
+    lookTouchId = canvasTouches[0].identifier;
+    lookLast = { x: canvasTouches[0].clientX, y: canvasTouches[0].clientY };
   }
 }, { passive: true });
+
 renderer.domElement.addEventListener('touchmove', (e) => {
-  if (e.touches.length === 2) {
-    const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+  const canvasTouches = Array.from(e.targetTouches).filter((t) => t.identifier !== joyTouchId);
+  if (canvasTouches.length >= 2) {
+    const d = Math.hypot(canvasTouches[0].clientX - canvasTouches[1].clientX, canvasTouches[0].clientY - canvasTouches[1].clientY);
     const delta = (pinchDist0 - d) * 0.06;
     pinchDist0 = d;
     if (cameraMode === 'drone') camState.droneDist = Math.max(40, Math.min(460, camState.droneDist + delta * 6));
     else camState.dist = Math.max(4.0, Math.min(36.0, camState.dist + delta));
+    e.preventDefault();
     return;
   }
   for (const t of e.changedTouches) {
     if (t.identifier !== lookTouchId) continue;
-    const dx = t.clientX - lookLast.x, dy = t.clientY - lookLast.y;
+    const rawDx = t.clientX - lookLast.x;
+    const rawDy = t.clientY - lookLast.y;
     lookLast = { x: t.clientX, y: t.clientY };
+    const { dx, dy } = mapTouchDelta(rawDx, rawDy);
     if (cameraMode === 'drone') {
       camState.droneYaw -= dx * 0.006;
       camState.dronePitch = Math.max(0.14, Math.min(1.42, camState.dronePitch + dy * 0.006));
     } else {
-      camState.yaw -= dx * 0.0065;
-      camState.pitch = Math.max(-0.95, Math.min(1.25, camState.pitch + dy * 0.0055));
+      camState.yaw -= dx * 0.0068;
+      camState.pitch = Math.max(-0.95, Math.min(1.25, camState.pitch + dy * 0.0058));
+    }
+    e.preventDefault();
+  }
+}, { passive: false });
+
+const resetLook = (e) => {
+  for (const t of e.changedTouches) {
+    if (t.identifier === lookTouchId) {
+      lookTouchId = null;
     }
   }
-}, { passive: true });
+  const rem = Array.from(e.targetTouches).filter((t) => t.identifier !== joyTouchId);
+  if (rem.length === 1 && lookTouchId === null) {
+    lookTouchId = rem[0].identifier;
+    lookLast = { x: rem[0].clientX, y: rem[0].clientY };
+  }
+};
+renderer.domElement.addEventListener('touchend', resetLook);
+renderer.domElement.addEventListener('touchcancel', resetLook);
 
 document.getElementById('tbtn-fly').addEventListener('click', () => {
   if (cameraMode === '1p') setCameraMode('1p_fly');
