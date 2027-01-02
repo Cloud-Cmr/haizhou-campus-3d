@@ -6,6 +6,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { CHARACTER_CATALOG, createCharacterRig, resetCharacterJoints } from './characters.js';
 
 function campusToThree(x, y, z = 0) {
@@ -82,29 +83,117 @@ composer.addPass(bloomPass);
 composer.addPass(new OutputPass());
 
 // ---------------------------------------------------------------------------
-// Physical Atmospheric Sky + Overhead Drifting Cumulus Cloud Layer + PMREM IBL
+// Genshin Impact-Grade Stylized Sky Dome (Mondstadt Vivid Azure + Painterly Cumulus Clouds!)
+// + Physical Sky envScene for Crisp PBR Reflections (PMREM IBL)
 // ---------------------------------------------------------------------------
 const sky = new Sky();
 sky.scale.setScalar(2600);
+sky.visible = false; // Replaced by Genshin stylized sky dome below!
 scene.add(sky);
 
-const cloudTex = new THREE.TextureLoader().load('../assets/textures/sky_clouds.png');
-cloudTex.wrapS = THREE.RepeatWrapping;
-cloudTex.wrapT = THREE.RepeatWrapping;
-cloudTex.repeat.set(2.2, 2.2);
-cloudTex.colorSpace = THREE.SRGBColorSpace;
-const cloudMat = new THREE.MeshBasicMaterial({
-  map: cloudTex,
-  transparent: true,
-  opacity: 0.78,
+const genshinSkyUniforms = {
+  uTime: { value: 0.0 },
+  uSunDir: { value: new THREE.Vector3(0.5, 0.7, 0.5).normalize() },
+  uZenith: { value: new THREE.Color(0x145fd6) },
+  uMid: { value: new THREE.Color(0x3ba2f8) },
+  uHorizon: { value: new THREE.Color(0xa6e0ff) },
+  uSunColor: { value: new THREE.Color(0xfff4d0) },
+  uCloudLit: { value: new THREE.Color(0xffffff) },
+  uCloudShadow: { value: new THREE.Color(0x7fb4e8) },
+  uCloudAmt: { value: 0.58 },
+  uSunDisc: { value: 1.0 },
+};
+
+const genshinSkyMat = new THREE.ShaderMaterial({
+  uniforms: genshinSkyUniforms,
+  side: THREE.BackSide,
   depthWrite: false,
-  side: THREE.DoubleSide,
-  fog: true,
+  fog: false,
+  vertexShader: `
+    varying vec3 vDir;
+    void main() {
+      vDir = normalize(position);
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: `
+    uniform float uTime;
+    uniform vec3 uSunDir;
+    uniform vec3 uZenith;
+    uniform vec3 uMid;
+    uniform vec3 uHorizon;
+    uniform vec3 uSunColor;
+    uniform vec3 uCloudLit;
+    uniform vec3 uCloudShadow;
+    uniform float uCloudAmt;
+    uniform float uSunDisc;
+    varying vec3 vDir;
+
+    float hash(vec2 p) {
+      return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+    }
+    float noise(vec2 p) {
+      vec2 i = floor(p);
+      vec2 f = fract(p);
+      f = f * f * (3.0 - 2.0 * f);
+      return mix(
+        mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+        mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x),
+        f.y
+      );
+    }
+    float fbm(vec2 p) {
+      float v = 0.0;
+      float a = 0.5;
+      mat2 rot = mat2(0.80, 0.60, -0.60, 0.80);
+      for (int i = 0; i < 5; i++) {
+        v += a * noise(p);
+        p = rot * p * 2.04;
+        a *= 0.5;
+      }
+      return v;
+    }
+
+    void main() {
+      vec3 dir = normalize(vDir);
+      float h = clamp(dir.y, 0.0, 1.0);
+
+      // Vivid 3-stop Genshin Mondstadt/Liyue stylized sky gradient!
+      vec3 skyCol = mix(uHorizon, uMid, smoothstep(0.0, 0.28, h));
+      skyCol = mix(skyCol, uZenith, smoothstep(0.24, 0.82, h));
+
+      // Warm sun atmospheric halo & crisp glowing sun disc
+      float sunDot = max(dot(dir, normalize(uSunDir)), 0.0);
+      skyCol += uSunColor * pow(sunDot, 7.0) * 0.28 * uSunDisc;
+      skyCol += uSunColor * pow(sunDot, 96.0) * 0.65 * uSunDisc;
+      skyCol += uSunColor * smoothstep(0.9982, 0.9994, sunDot) * 1.45 * uSunDisc;
+
+      // Painterly drifting Genshin anime cumulus clouds!
+      if (dir.y > 0.02 && uCloudAmt > 0.01) {
+        vec2 cUv = dir.xz / (dir.y + 0.20) * 1.15;
+        vec2 drift = vec2(uTime * 0.011, uTime * 0.0045);
+        float n1 = fbm(cUv + drift);
+        float n2 = fbm(cUv * 2.1 - drift * 0.7 + vec2(4.2, 1.7));
+        float shape = n1 * 0.74 + n2 * 0.26;
+        float coverage = smoothstep(0.49, 0.73, shape);
+        // Sculpted Genshin bright sunlit top + cool periwinkle-blue underside!
+        float lit = smoothstep(0.42, 0.78, n1 + sunDot * 0.20 + dir.y * 0.14);
+        vec3 cloudCol = mix(uCloudShadow, uCloudLit, lit);
+        // Warm golden silver-lining near the sun
+        cloudCol += uSunColor * pow(sunDot, 5.0) * 0.30 * uSunDisc;
+        float horizonFade = smoothstep(0.02, 0.22, dir.y);
+        skyCol = mix(skyCol, cloudCol, clamp(coverage * uCloudAmt * horizonFade, 0.0, 0.94));
+      }
+
+      gl_FragColor = vec4(skyCol, 1.0);
+    }
+  `,
 });
-const cloudPlane = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400), cloudMat);
-cloudPlane.rotation.x = Math.PI / 2;
-cloudPlane.position.y = 148;
-scene.add(cloudPlane);
+const genshinSkyDome = new THREE.Mesh(new THREE.SphereGeometry(1750, 48, 32), genshinSkyMat);
+scene.add(genshinSkyDome);
+
+// Keep legacy cloudMat stub (hidden) so existing weather code remains 100% compatible
+const cloudMat = { opacity: 0.0 };
 
 const pmremGenerator = new THREE.PMREMGenerator(renderer);
 pmremGenerator.compileEquirectangularShader();
@@ -115,25 +204,187 @@ envSky.scale.setScalar(80);
 envScene.add(envSky);
 
 // ---------------------------------------------------------------------------
-// Architectural Multi-Light Rig (Natural Physical Sky-Bounce + Crisp Soft Shadows)
+// Genshin Impact-Grade Multi-Light Rig (Warm Honey Sun + Luminous Sky-Blue Shadow Bounce!)
 // ---------------------------------------------------------------------------
-const hemiLight = new THREE.HemisphereLight(0x8cc4ff, 0x6b5f4d, 0.56);
+const hemiLight = new THREE.HemisphereLight(0x6ec2ff, 0x9b8c68, 0.86);
 scene.add(hemiLight);
 
-const sunLight = new THREE.DirectionalLight(0xfff2d6, 2.95);
+const sunLight = new THREE.DirectionalLight(0xfff0cc, 3.35);
 sunLight.castShadow = true;
 sunLight.shadow.mapSize.set(2048, 2048); // Crisp ~3.8cm/texel over tight 78m follow-box!
 sunLight.shadow.camera.near = 10;
 sunLight.shadow.camera.far = 700;
 sunLight.shadow.bias = -0.00014;
 sunLight.shadow.normalBias = 0.026;
-sunLight.shadow.radius = 2.6;
+sunLight.shadow.radius = 2.8;
 scene.add(sunLight);
 scene.add(sunLight.target);
 
-const fillLight = new THREE.DirectionalLight(0xa4c8f2, 0.34);
+const fillLight = new THREE.DirectionalLight(0x88c8ff, 0.52);
 fillLight.position.set(-140, 105, -160);
 scene.add(fillLight);
+
+// Luminous Genshin Sun Disc & Golden Halo Sprite + Starfield for Night/Sunset!
+const sunHaloTex = (() => {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 256;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(128, 128, 6, 128, 128, 124);
+  g.addColorStop(0.0, 'rgba(255,254,242,1.0)');
+  g.addColorStop(0.16, 'rgba(255,244,198,0.92)');
+  g.addColorStop(0.42, 'rgba(255,214,132,0.34)');
+  g.addColorStop(0.75, 'rgba(255,190,110,0.08)');
+  g.addColorStop(1.0, 'rgba(255,190,110,0.0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 256, 256);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+})();
+const sunHaloMat = new THREE.SpriteMaterial({
+  map: sunHaloTex,
+  color: 0xfff3cc,
+  transparent: true,
+  opacity: 0.92,
+  blending: THREE.AdditiveBlending,
+  depthWrite: false,
+  fog: false,
+});
+const sunHaloSprite = new THREE.Sprite(sunHaloMat);
+sunHaloSprite.scale.set(150, 150, 1);
+scene.add(sunHaloSprite);
+
+// Twinkling Genshin Night Starfield (900 stars across sky hemisphere!)
+const starCount = 900;
+const starGeo = new THREE.BufferGeometry();
+const starPos = new Float32Array(starCount * 3);
+for (let i = 0; i < starCount; i++) {
+  const th = Math.random() * Math.PI * 2;
+  const ph = Math.acos(0.12 + Math.random() * 0.88);
+  const rr = 1150;
+  starPos[i * 3]     = Math.sin(ph) * Math.cos(th) * rr;
+  starPos[i * 3 + 1] = Math.cos(ph) * rr;
+  starPos[i * 3 + 2] = Math.sin(ph) * Math.sin(th) * rr;
+}
+starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+const starMat = new THREE.PointsMaterial({ color: 0xdfeeff, size: 4.5, transparent: true, opacity: 0.0, fog: false, depthWrite: false });
+const starPoints = new THREE.Points(starGeo, starMat);
+scene.add(starPoints);
+
+// Genshin Living-World Floating Sun-Motes / Drifting Sakura Petals / Night Fireflies!
+const moteCount = 360;
+const moteGeo = new THREE.BufferGeometry();
+const motePos = new Float32Array(moteCount * 3);
+const motePhases = new Float32Array(moteCount);
+for (let i = 0; i < moteCount; i++) {
+  motePos[i * 3]     = (Math.random() - 0.5) * 110;
+  motePos[i * 3 + 1] = 0.8 + Math.random() * 18;
+  motePos[i * 3 + 2] = (Math.random() - 0.5) * 110;
+  motePhases[i] = Math.random() * Math.PI * 2;
+}
+moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
+const moteMat = new THREE.PointsMaterial({
+  map: sunHaloTex,
+  color: 0xfff0b8,
+  size: 0.52,
+  transparent: true,
+  opacity: 0.72,
+  blending: THREE.AdditiveBlending,
+  depthWrite: false,
+});
+const ambientMotes = new THREE.Points(moteGeo, moteMat);
+scene.add(ambientMotes);
+
+// Shared shader time uniform for Genshin GPU wind sway & custom GLSL 盛德池 water!
+const genshinUniforms = {
+  uTime: { value: 0.0 },
+  uSunDir: { value: new THREE.Vector3(0.5, 0.7, 0.5).normalize() },
+  uSunColor: { value: new THREE.Color(0xfff0cc) },
+  uSkyColor: { value: new THREE.Color(0x66c4ff) },
+  uWaterDeep: { value: new THREE.Color(0x16788e) },
+  uWaterShallow: { value: new THREE.Color(0x4dd0c4) },
+};
+let genshinWaterMat = null;
+
+function createGenshinWaterMaterial() {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: genshinUniforms.uTime,
+      uSunDir: genshinUniforms.uSunDir,
+      uSunColor: genshinUniforms.uSunColor,
+      uSkyColor: genshinUniforms.uSkyColor,
+      uDeep: genshinUniforms.uWaterDeep,
+      uShallow: genshinUniforms.uWaterShallow,
+    },
+    vertexShader: `
+      varying vec2 vUv;
+      varying vec3 vWorldPos;
+      void main() {
+        vUv = uv;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      uniform vec3 uSunDir;
+      uniform vec3 uSunColor;
+      uniform vec3 uSkyColor;
+      uniform vec3 uDeep;
+      uniform vec3 uShallow;
+      varying vec2 vUv;
+      varying vec3 vWorldPos;
+
+      float waveHeight(vec2 p, float t) {
+        float w = 0.0;
+        w += sin(p.x * 1.45 + t * 1.35 + cos(p.y * 0.95 - t * 0.75)) * 0.45;
+        w += sin(p.y * 1.85 - t * 1.10 + sin(p.x * 1.20 + t * 0.9)) * 0.35;
+        w += cos((p.x + p.y) * 2.6 + t * 1.9) * 0.20;
+        return w;
+      }
+
+      void main() {
+        vec2 p = vWorldPos.xz;
+        float t = uTime;
+        float h0 = waveHeight(p, t);
+        float hx = waveHeight(p + vec2(0.18, 0.0), t);
+        float hz = waveHeight(p + vec2(0.0, 0.18), t);
+        vec3 N = normalize(vec3((h0 - hx) * 0.45, 1.0, (h0 - hz) * 0.45));
+        vec3 V = normalize(cameraPosition - vWorldPos);
+        vec3 L = normalize(uSunDir);
+
+        // Radial distance to elliptical pond shoreline (0 at center, 1 at shore)
+        float edgeDist = length((vUv - 0.5) * 2.0);
+        float shallowFactor = smoothstep(0.42, 0.98, edgeDist);
+        vec3 baseCol = mix(uDeep, uShallow, shallowFactor);
+
+        // Genshin crisp turquoise caustic shimmer bands
+        float caustic = smoothstep(0.45, 0.96, 0.5 + 0.5 * sin(p.x * 2.1 + h0 * 3.0 + t * 1.4) * cos(p.y * 2.1 - h0 * 2.4 - t * 1.1));
+        baseCol += vec3(0.14, 0.32, 0.30) * caustic * (0.55 + 0.45 * shallowFactor);
+
+        // Fresnel sky reflection
+        float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.4);
+        vec3 col = mix(baseCol, uSkyColor * 1.12, clamp(fresnel * 0.72 + 0.10, 0.0, 0.82));
+
+        // Sparkling Genshin golden sun specular glints!
+        vec3 H = normalize(L + V);
+        float specSharp = pow(max(dot(N, H), 0.0), 72.0);
+        float specBroad = pow(max(dot(N, H), 0.0), 14.0);
+        col += uSunColor * (specSharp * 1.85 + specBroad * 0.22);
+
+        // Animated lacy white shoreline foam ripple
+        float foamWave = sin(edgeDist * 36.0 - t * 2.6 + h0 * 2.5);
+        float shoreFoam = smoothstep(0.84, 0.99, edgeDist) * (0.55 + 0.45 * smoothstep(0.2, 0.85, foamWave));
+        col = mix(col, vec3(0.95, 0.99, 1.0), clamp(shoreFoam * 0.78, 0.0, 0.85));
+
+        gl_FragColor = vec4(col, 0.92);
+      }
+    `,
+    transparent: true,
+    depthWrite: true,
+  });
+}
 
 // Local campus point lights for Sunset / Night glow
 const nightLightsGroup = new THREE.Group();
@@ -156,34 +407,44 @@ scene.add(nightLightsGroup);
 
 const WEATHERS = [
   {
-    key: 'noon', icon: '☀️', label: '晴朗日光',
-    elev: 34, azim: 140, turb: 2.2, rayleigh: 2.95, mie: 0.0022, mieG: 0.78,
-    fog: 0xb6d3ef, fogD: 0.00058, sunColor: 0xfff3d8, sunInt: 2.95, hemiInt: 0.56, fillInt: 0.34,
-    exposure: 0.94, bloomStr: 0.12, bloomThr: 0.94, envInt: 0.54, cloudOp: 0.76, night: false, snow: false,
+    key: 'noon', icon: '☀️', label: '原神晴空',
+    elev: 38, azim: 142, turb: 1.05, rayleigh: 3.15, mie: 0.0014, mieG: 0.80,
+    fog: 0x8ccfff, fogD: 0.00017, sunColor: 0xfff3d4, sunInt: 2.65, hemiInt: 0.72, fillInt: 0.46,
+    exposure: 0.91, bloomStr: 0.14, bloomThr: 0.97, envInt: 0.56, cloudOp: 0.72,
+    skyZenith: 0x1158d4, skyMid: 0x399ef8, skyHorizon: 0x9eddff, cloudLit: 0xffffff, cloudShadow: 0x7cb0e6, cloudAmt: 0.68, sunDisc: 1.0,
+    skyTint: 0x4db5ff, moteCol: 0xfff0b8, moteOp: 0.74, starOp: 0.0, sunHaloOp: 0.0, night: false, snow: false,
   },
   {
-    key: 'morning', icon: '🌅', label: '清晨柔光',
-    elev: 18, azim: 112, turb: 3.2, rayleigh: 2.4, mie: 0.0052, mieG: 0.82,
-    fog: 0xd2e1f0, fogD: 0.00068, sunColor: 0xffe2be, sunInt: 2.15, hemiInt: 0.56, fillInt: 0.32,
-    exposure: 0.94, bloomStr: 0.18, bloomThr: 0.90, envInt: 0.52, cloudOp: 0.58, night: false, snow: false,
+    key: 'morning', icon: '🌅', label: '蒙德晨光',
+    elev: 19, azim: 112, turb: 2.1, rayleigh: 2.85, mie: 0.0040, mieG: 0.84,
+    fog: 0xb4daf8, fogD: 0.00028, sunColor: 0xffe0b2, sunInt: 2.40, hemiInt: 0.68, fillInt: 0.44,
+    exposure: 0.93, bloomStr: 0.18, bloomThr: 0.92, envInt: 0.56, cloudOp: 0.66,
+    skyZenith: 0x266fe0, skyMid: 0x6db6fa, skyHorizon: 0xffd5ac, cloudLit: 0xfff5e8, cloudShadow: 0x9eb8e2, cloudAmt: 0.62, sunDisc: 1.0,
+    skyTint: 0x72bfff, moteCol: 0xffd8e4, moteOp: 0.82, starOp: 0.04, sunHaloOp: 0.0, night: false, snow: false,
   },
   {
-    key: 'sunset', icon: '🌇', label: '傍晚金光',
-    elev: 8.5, azim: 252, turb: 6.4, rayleigh: 3.2, mie: 0.010, mieG: 0.86,
-    fog: 0xe3a87e, fogD: 0.00105, sunColor: 0xff9b48, sunInt: 2.35, hemiInt: 0.48, fillInt: 0.30,
-    exposure: 0.96, bloomStr: 0.32, bloomThr: 0.82, envInt: 0.58, cloudOp: 0.52, night: true, snow: false,
+    key: 'sunset', icon: '🌇', label: '璃月暮金',
+    elev: 8.5, azim: 252, turb: 5.8, rayleigh: 3.3, mie: 0.0095, mieG: 0.88,
+    fog: 0xeba472, fogD: 0.00055, sunColor: 0xff9d46, sunInt: 2.85, hemiInt: 0.58, fillInt: 0.40,
+    exposure: 0.98, bloomStr: 0.32, bloomThr: 0.84, envInt: 0.62, cloudOp: 0.62,
+    skyZenith: 0x20347a, skyMid: 0xc26270, skyHorizon: 0xff9e48, cloudLit: 0xffd8a0, cloudShadow: 0x6e4a7c, cloudAmt: 0.70, sunDisc: 1.15,
+    skyTint: 0xffa666, moteCol: 0xffcf78, moteOp: 0.88, starOp: 0.28, sunHaloOp: 0.0, night: true, snow: false,
   },
   {
-    key: 'night', icon: '🌙', label: '校园夜景',
+    key: 'night', icon: '🌙', label: '星空夜景',
     elev: -4, azim: 220, turb: 2.0, rayleigh: 0.35, mie: 0.003, mieG: 0.70,
-    fog: 0x0c182a, fogD: 0.00145, sunColor: 0x7ca4de, sunInt: 0.44, hemiInt: 0.30, fillInt: 0.22,
-    exposure: 1.02, bloomStr: 0.62, bloomThr: 0.58, envInt: 0.28, cloudOp: 0.12, night: true, snow: false,
+    fog: 0x0b162c, fogD: 0.00095, sunColor: 0x8ab4f2, sunInt: 0.58, hemiInt: 0.40, fillInt: 0.28,
+    exposure: 1.06, bloomStr: 0.62, bloomThr: 0.58, envInt: 0.34, cloudOp: 0.14,
+    skyZenith: 0x050c22, skyMid: 0x0f224a, skyHorizon: 0x1b3b6e, cloudLit: 0x3b5888, cloudShadow: 0x101e3a, cloudAmt: 0.25, sunDisc: 0.0,
+    skyTint: 0x1c3564, moteCol: 0xffe478, moteOp: 0.95, starOp: 0.94, sunHaloOp: 0.0, night: true, snow: false,
   },
   {
-    key: 'snow', icon: '❄️', label: '冬日飘雪',
-    elev: 28, azim: 155, turb: 6.5, rayleigh: 1.1, mie: 0.010, mieG: 0.75,
-    fog: 0xcdd9e5, fogD: 0.0015, sunColor: 0xedf4fc, sunInt: 1.48, hemiInt: 0.72, fillInt: 0.36,
-    exposure: 0.92, bloomStr: 0.12, bloomThr: 0.92, envInt: 0.54, cloudOp: 0.80, night: false, snow: true,
+    key: 'snow', icon: '❄️', label: '雪山瑞雪',
+    elev: 28, azim: 155, turb: 4.5, rayleigh: 1.45, mie: 0.006, mieG: 0.78,
+    fog: 0xbad6ee, fogD: 0.00068, sunColor: 0xf0f6ff, sunInt: 1.82, hemiInt: 0.76, fillInt: 0.44,
+    exposure: 0.91, bloomStr: 0.16, bloomThr: 0.94, envInt: 0.54, cloudOp: 0.80,
+    skyZenith: 0x3676c2, skyMid: 0x7ab4e6, skyHorizon: 0xd0e8f8, cloudLit: 0xf6fbff, cloudShadow: 0x8fb0d4, cloudAmt: 0.78, sunDisc: 0.65,
+    skyTint: 0x9ac6f2, moteCol: 0xffffff, moteOp: 0.55, starOp: 0.0, sunHaloOp: 0.0, night: false, snow: true,
   },
 ];
 let weatherIdx = 0;
@@ -396,18 +657,43 @@ function createStudentAvatar() {
 }
 
 // ---------------------------------------------------------------------------
-// Dynamic 5-Character System (Real GLBs for 灭建国, 奶娃, 豆包 V14!)
+// Dynamic 5-Character System (Genshin-Grade 54-Bone Rigged Anime Boy/Girl + Thanos/Naiwa/Doubao!)
 // ---------------------------------------------------------------------------
 let activeCharId = 'male_student';
 let avatar = createCharacterRig(activeCharId);
 scene.add(avatar.root);
 let charGltfLoader = null;
-const realCharCache = new Map(); // charId -> THREE.Group (cloned template)
+const realCharCache = new Map(); // charId -> THREE.Group (template)
+
+// Genshin Impact-style luminous Fresnel sunlight rim-light shader enhancer for anime protagonists!
+function applyGenshinAnimeRimLight(mat) {
+  if (!mat || !mat.isMeshStandardMaterial || mat.userData._genshinRim) return;
+  mat.userData._genshinRim = true;
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uGenshinSun = genshinUniforms.uSunColor;
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+         uniform vec3 uGenshinSun;`
+      )
+      .replace(
+        '#include <dithering_fragment>',
+        `vec3 gViewDir = normalize(vViewPosition);
+         float gRim = pow(1.0 - abs(dot(normalize(normal), gViewDir)), 2.8);
+         gl_FragColor.rgb += uGenshinSun * gRim * 0.24;
+         #include <dithering_fragment>`
+      );
+  };
+  mat.needsUpdate = true;
+}
 
 async function loadExternalCharTemplate(charId) {
   if (realCharCache.has(charId)) return realCharCache.get(charId);
   if (!charGltfLoader) return null;
   const map = {
+    male_student: '../assets/chars/haizhou_boy_hq.glb',
+    female_student: '../assets/chars/haizhou_girl_hq.glb',
     miejianguo: '../assets/chars/thanos.glb',
     naiwa: '../assets/chars/naiwa.glb',
     doubao: '../assets/chars/doubao_head.glb',
@@ -421,7 +707,9 @@ async function loadExternalCharTemplate(charId) {
       if (o.isMesh) {
         o.castShadow = true;
         o.receiveShadow = true;
+        o.frustumCulled = false; // Important for SkinnedMesh animated bones!
         const mats = Array.isArray(o.material) ? o.material : [o.material];
+        const converted = [];
         for (const m of mats) {
           if (m.map) m.map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
           if (m.name && m.name.toLowerCase().includes('stone')) {
@@ -431,6 +719,39 @@ async function loadExternalCharTemplate(charId) {
             m.vertexColors = true;
             m.roughness = 0.44;
           }
+          if (charId === 'male_student' || charId === 'female_student') {
+            // VRoid GLBs export KHR_materials_unlit -> Three.js creates MeshBasicMaterial with alphaMode MASK (alphaTest)!
+            // Preserve exact VRoid alphaTest cutout (CRITICAL so long coat/skirt template masks cut away cleanly!)
+            // and upgrade to luminous Genshin-style NPR MeshStandardMaterial + Fresnel golden rim-light!
+            const mn = (m.name || '').toUpperCase();
+            const isFaceOrEye = mn.includes('FACE') || mn.includes('EYE') || mn.includes('SKIN') || mn.includes('MOUTH') || mn.includes('BROW');
+            const isHair = mn.includes('HAIR');
+            const isCloth = mn.includes('CLOTH') || mn.includes('TOPS') || mn.includes('BOTTOMS') || mn.includes('SHOES');
+            const isAlphaOverlay = m.transparent || mn.includes('EYELASH') || mn.includes('EYEBROW') || mn.includes('EYELINE') || mn.includes('HIGHLIGHT');
+            const alphaCut = m.alphaTest > 0 ? m.alphaTest : ((isCloth || isHair || isAlphaOverlay) ? 0.48 : 0.0);
+            const stdMat = new THREE.MeshStandardMaterial({
+              name: m.name,
+              map: m.map || null,
+              color: m.color ? m.color.clone() : new THREE.Color(0xffffff),
+              roughness: isHair ? 0.44 : (mn.includes('EYE') ? 0.16 : 0.78),
+              metalness: isHair ? 0.05 : 0.01,
+              side: THREE.DoubleSide,
+              transparent: !!m.transparent,
+              alphaTest: alphaCut,
+              depthWrite: !m.transparent,
+              emissive: new THREE.Color(0xffffff),
+              emissiveMap: m.map || null,
+              emissiveIntensity: isFaceOrEye ? 0.11 : 0.04,
+              envMapIntensity: isHair ? 0.55 : 0.28,
+            });
+            applyGenshinAnimeRimLight(stdMat);
+            converted.push(stdMat);
+          } else {
+            converted.push(m);
+          }
+        }
+        if (charId === 'male_student' || charId === 'female_student') {
+          o.material = Array.isArray(o.material) ? converted : converted[0];
         }
       }
     });
@@ -442,14 +763,176 @@ async function loadExternalCharTemplate(charId) {
   }
 }
 
+function findVrmBones(root) {
+  const byName = {};
+  const hairBones = [];
+  root.traverse((o) => {
+    if (o.isBone || o.name.startsWith('J_Bip_') || o.name.startsWith('J_Sec_')) {
+      byName[o.name] = o;
+      if (o.name.includes('Hair')) hairBones.push(o);
+    }
+  });
+  return {
+    hips: byName['J_Bip_C_Hips'],
+    spine: byName['J_Bip_C_Spine'],
+    chest: byName['J_Bip_C_Chest'] || byName['J_Bip_C_UpperChest'],
+    neck: byName['J_Bip_C_Neck'],
+    head: byName['J_Bip_C_Head'],
+    lShoulder: byName['J_Bip_L_Shoulder'],
+    rShoulder: byName['J_Bip_R_Shoulder'],
+    lUpperArm: byName['J_Bip_L_UpperArm'],
+    lLowerArm: byName['J_Bip_L_LowerArm'],
+    rUpperArm: byName['J_Bip_R_UpperArm'],
+    rLowerArm: byName['J_Bip_R_LowerArm'],
+    lUpperLeg: byName['J_Bip_L_UpperLeg'],
+    lLowerLeg: byName['J_Bip_L_LowerLeg'],
+    rUpperLeg: byName['J_Bip_R_UpperLeg'],
+    rLowerLeg: byName['J_Bip_R_LowerLeg'],
+    lFoot: byName['J_Bip_L_Foot'],
+    rFoot: byName['J_Bip_R_Foot'],
+    hairBones,
+  };
+}
+
+// Silky 60fps Genshin-style 54-Bone Humanoid Skeletal Animation Driver!
+function animateVrmHumanoid(bones, mode, phase, nowSec, isSprint, skillT, isFemale) {
+  if (!bones) return;
+  const setR = (b, x, y, z) => { if (b) b.rotation.set(x, y, z); };
+
+  // Hair physics wind sway across all J_Sec_Hair* spring bones!
+  const windStr = mode === 'fly' ? 0.42 : (mode === 'move' ? (isSprint ? 0.30 : 0.16) : 0.06);
+  for (let i = 0; i < bones.hairBones.length; i++) {
+    const hb = bones.hairBones[i];
+    hb.rotation.x = windStr + Math.sin(nowSec * 3.2 + i * 0.7) * (0.04 + windStr * 0.25);
+    hb.rotation.z = Math.cos(nowSec * 2.4 + i * 0.5) * 0.05;
+  }
+
+  if (mode === 'fly') {
+    // Genshin Wind-Glide / Free-Flight Hero Pose!
+    setR(bones.spine, 0.24, 0, 0);
+    setR(bones.chest, 0.12, 0, 0);
+    setR(bones.head, -0.22, 0, 0);
+    setR(bones.lUpperArm, 0.15, -0.25, 0.48 + Math.sin(nowSec * 3.0) * 0.06);
+    setR(bones.rUpperArm, 0.15, 0.25, -0.48 - Math.sin(nowSec * 3.0) * 0.06);
+    setR(bones.lLowerArm, 0, -0.35, 0.12);
+    setR(bones.rLowerArm, 0, 0.35, -0.12);
+    setR(bones.lUpperLeg, 0.30, 0, 0.06);
+    setR(bones.rUpperLeg, 0.14, 0, -0.06);
+    setR(bones.lLowerLeg, -0.45, 0, 0);
+    setR(bones.rLowerLeg, -0.22, 0, 0);
+    return;
+  }
+
+  if (mode === 'skill') {
+    // Cheerful Genshin Protagonist Wave / Spin Emote!
+    const wv = Math.sin(skillT * 11.0);
+    setR(bones.spine, -0.04, 0, 0);
+    setR(bones.chest, 0, Math.sin(skillT * 2.5) * 0.08, 0);
+    setR(bones.head, -0.04, -0.06, wv * 0.06);
+    if (isFemale) {
+      // Energetic two-hand anime cheer + happy tilt!
+      setR(bones.lUpperArm, -0.18, 0, -0.82 + wv * 0.12);
+      setR(bones.lLowerArm, 0, 0, -0.55);
+      setR(bones.rUpperArm, -0.18, 0, 0.82 - wv * 0.12);
+      setR(bones.rLowerArm, 0, 0, 0.55);
+    } else {
+      // Cool friendly overhead right-hand wave!
+      setR(bones.lUpperArm, 0.06, 0, 1.18);
+      setR(bones.lLowerArm, 0, 0, 0.15);
+      setR(bones.rUpperArm, -0.15, 0, 0.88 + wv * 0.16);
+      setR(bones.rLowerArm, 0, 0, 0.65 + wv * 0.24);
+    }
+    setR(bones.lUpperLeg, 0, 0, 0.03);
+    setR(bones.rUpperLeg, 0, 0, -0.03);
+    setR(bones.lLowerLeg, 0, 0, 0);
+    setR(bones.rLowerLeg, 0, 0, 0);
+    return;
+  }
+
+  if (mode === 'move') {
+    // Silky Genshin Walk & Sprint Cycle!
+    const s = Math.sin(phase);
+    const c = Math.cos(phase);
+    const legAmp = isSprint ? 0.78 : 0.44;
+    const armAmp = isSprint ? 0.72 : 0.38;
+    const lean = isSprint ? 0.18 : 0.06;
+
+    setR(bones.spine, lean, -s * 0.07, 0);
+    setR(bones.chest, lean * 0.5, -s * 0.06, 0);
+    setR(bones.head, -lean * 0.9, s * 0.04, 0);
+
+    // Relax arms naturally at sides (Z ±1.18) + swing forward/back (Y/X) + natural elbow bend!
+    setR(bones.lUpperArm, 0, -s * armAmp, 1.18);
+    setR(bones.rUpperArm, 0, -s * armAmp, -1.18);
+    setR(bones.lLowerArm, 0, Math.max(0.18, 0.35 - s * 0.35), 0);
+    setR(bones.rLowerArm, 0, -Math.max(0.18, 0.35 + s * 0.35), 0);
+
+    // Natural hip & knee flexion!
+    setR(bones.lUpperLeg, s * legAmp, 0, 0.02);
+    setR(bones.rUpperLeg, -s * legAmp, 0, -0.02);
+    const lKnee = Math.max(0, -c * (isSprint ? 0.95 : 0.48) + 0.14);
+    const rKnee = Math.max(0, c * (isSprint ? 0.95 : 0.48) + 0.14);
+    setR(bones.lLowerLeg, -lKnee, 0, 0);
+    setR(bones.rLowerLeg, -rKnee, 0, 0);
+    return;
+  }
+
+  // Graceful Relaxed Genshin Standing Idle (A-pose arms at sides + breathing + gentle head micro-look!)
+  const breath = Math.sin(nowSec * 2.1);
+  setR(bones.spine, breath * 0.015, 0, 0);
+  setR(bones.chest, breath * 0.02, 0, 0);
+  setR(bones.head, Math.sin(nowSec * 0.8) * 0.03, Math.sin(nowSec * 0.55) * 0.08, 0);
+  setR(bones.lUpperArm, 0.04, 0.05, 1.24 + breath * 0.025);
+  setR(bones.rUpperArm, 0.04, -0.05, -1.24 - breath * 0.025);
+  setR(bones.lLowerArm, 0, 0.16, 0.06);
+  setR(bones.rLowerArm, 0, -0.16, -0.06);
+  setR(bones.lUpperLeg, 0, 0, 0.025);
+  setR(bones.rUpperLeg, 0, 0, -0.025);
+  setR(bones.lLowerLeg, -0.02, 0, 0);
+  setR(bones.rLowerLeg, -0.02, 0, 0);
+}
+
 function attachRealGlbToAvatar(charId, tpl) {
   if (!tpl) return;
-  const model = tpl.clone(true);
-  if (charId === 'miejianguo') {
-    // Full Fortnite-Thanos replaces procedural body!
+  const isSkinned = (charId === 'male_student' || charId === 'female_student');
+  const model = isSkinned ? SkeletonUtils.clone(tpl) : tpl.clone(true);
+
+  if (isSkinned) {
+    // Full 54-Bone Rigged Genshin-Grade Anime Student in 1:1 Haizhou High Burgundy Uniform!
+    avatar.bodyGroup.clear();
+    // Hide any stray glTF bone-shape helper meshes (Cube / Icosphere) & plant shoe soles flush at y = 0!
+    model.traverse((o) => {
+      if (o.isMesh && (o.name === 'Cube' || o.name.includes('Icosphere') || o.name.includes('棱角球'))) {
+        o.visible = false;
+      }
+    });
+    model.rotation.y = 0;
+    avatar.bodyGroup.add(model);
+    avatar.isVrmRig = true;
+    avatar.isRealGlb = true;
+    avatar.realModel = model;
+    avatar.camTargetY = 1.24;
+    avatar.vrmBones = findVrmBones(model);
+    animateVrmHumanoid(avatar.vrmBones, 'idle', 0, 0, false, 0, charId === 'female_student');
+    // Ground shoe soles flush on ground (y = 0) using ToeBase bone world height!
+    model.updateMatrixWorld(true);
+    let footBone = null;
+    model.traverse((o) => {
+      if (o.name === 'J_Bip_L_ToeBase' || o.name === 'J_Bip_R_ToeBase') footBone = o;
+    });
+    if (footBone) {
+      const footW = new THREE.Vector3();
+      footBone.getWorldPosition(footW);
+      const rootW = new THREE.Vector3();
+      avatar.bodyGroup.getWorldPosition(rootW);
+      const footRelY = footW.y - rootW.y;
+      if (Math.abs(footRelY) > 0.04) {
+        model.position.y -= (footRelY - 0.03);
+      }
+    }
+  } else if (charId === 'miejianguo') {
     avatar.bodyGroup.clear();
     model.scale.setScalar(1.0);
-    // Blender -Y exports to Three.js +Z -> rotate PI so front faces -Z (campus forward)!
     model.rotation.y = Math.PI;
     const stoneMats = [];
     model.traverse((o) => {
@@ -469,14 +952,12 @@ function attachRealGlbToAvatar(charId, tpl) {
     avatar.stoneMats = stoneMats;
     avatar.gauntletLight = gl;
   } else if (charId === 'naiwa') {
-    // Exact-P1 sculpted Naiwa GLB (0.08 MB!) replaces procedural body!
     avatar.bodyGroup.clear();
     model.rotation.y = Math.PI;
     avatar.bodyGroup.add(model);
     avatar.isRealGlb = true;
     avatar.realModel = model;
   } else if (charId === 'doubao') {
-    // Real Pixar-grade Doubao V14 sculpted head & hair replaces procedural headGroup!
     avatar.headGroup.clear();
     model.traverse((o) => {
       if (o.name && o.name.toLowerCase().includes('closed')) o.visible = false;
@@ -491,10 +972,8 @@ function attachRealGlbToAvatar(charId, tpl) {
     const sc = 0.56 / Math.max(size.y, 1e-4);
     const wrap = new THREE.Group();
     model.scale.setScalar(sc);
-    // Seat sculpted neck neatly inside the black crew-neck tee (no double neck!)
     model.position.set(-center.x * sc, -box.min.y * sc - 0.39, -center.z * sc);
     wrap.add(model);
-    // Add crisp glossy dark-brown anime eyes + catchlights (ensuring bright sparkling eyes in WebGL!)
     const mEyeW = new THREE.MeshStandardMaterial({ color: 0xfefefe, roughness: 0.25 });
     const mIris = new THREE.MeshStandardMaterial({ color: 0x26120c, roughness: 0.12, metalness: 0.20 });
     const mGlint = new THREE.MeshBasicMaterial({ color: 0xffffff });
@@ -577,15 +1056,13 @@ function switchCharacter(charId) {
   toggleCharModal(false);
   showToast(`✨ 已切换角色：${meta.icon} ${meta.name}（按 R 释放技能：${meta.skillName}）`);
 
-  if (charId === 'miejianguo' || charId === 'naiwa' || charId === 'doubao') {
-    const cached = realCharCache.get(charId);
-    if (cached) {
-      attachRealGlbToAvatar(charId, cached);
-    } else {
-      loadExternalCharTemplate(charId).then((tpl) => {
-        if (tpl && activeCharId === charId) attachRealGlbToAvatar(charId, tpl);
-      });
-    }
+  const cached = realCharCache.get(charId);
+  if (cached) {
+    attachRealGlbToAvatar(charId, cached);
+  } else {
+    loadExternalCharTemplate(charId).then((tpl) => {
+      if (tpl && activeCharId === charId) attachRealGlbToAvatar(charId, tpl);
+    });
   }
 }
 
@@ -716,15 +1193,42 @@ function applyWeather(idx) {
   weatherIdx = ((idx % WEATHERS.length) + WEATHERS.length) % WEATHERS.length;
   const w = WEATHERS[weatherIdx];
 
-  if (w.key === 'night') {
-    sky.visible = false;
-    scene.background = new THREE.Color(0x0b1526);
-  } else {
-    sky.visible = true;
-    scene.background = null;
-    updateSkyUniforms(sky, w);
-  }
+  sky.visible = false;
+  genshinSkyDome.visible = true;
+  scene.background = null;
+  updateSkyUniforms(envSky, w);
+  genshinSkyUniforms.uSunDir.value.copy(sunDirection);
+  genshinSkyUniforms.uZenith.value.setHex(w.skyZenith ?? 0x1158d4);
+  genshinSkyUniforms.uMid.value.setHex(w.skyMid ?? 0x399ef8);
+  genshinSkyUniforms.uHorizon.value.setHex(w.skyHorizon ?? 0x9eddff);
+  genshinSkyUniforms.uSunColor.value.setHex(w.sunColor);
+  genshinSkyUniforms.uCloudLit.value.setHex(w.cloudLit ?? 0xffffff);
+  genshinSkyUniforms.uCloudShadow.value.setHex(w.cloudShadow ?? 0x7cb0e6);
+  genshinSkyUniforms.uCloudAmt.value = w.cloudAmt ?? 0.65;
+  genshinSkyUniforms.uSunDisc.value = w.sunDisc ?? 1.0;
+
   cloudMat.opacity = w.cloudOp;
+  starMat.opacity = w.starOp || 0.0;
+  moteMat.color.setHex(w.moteCol || 0xfff0b8);
+  moteMat.opacity = w.moteOp ?? 0.72;
+  sunHaloMat.color.setHex(w.sunColor);
+  sunHaloMat.opacity = w.sunHaloOp ?? 0.0;
+  sunHaloSprite.visible = (w.sunHaloOp ?? 0.0) > 0.02;
+  sunHaloSprite.position.copy(sunDirection).multiplyScalar(920);
+
+  genshinUniforms.uSunDir.value.copy(sunDirection);
+  genshinUniforms.uSunColor.value.setHex(w.sunColor);
+  genshinUniforms.uSkyColor.value.setHex(w.skyTint || 0x5ec2ff);
+  if (w.key === 'night') {
+    genshinUniforms.uWaterDeep.value.setHex(0x091c34);
+    genshinUniforms.uWaterShallow.value.setHex(0x164a6c);
+  } else if (w.key === 'sunset') {
+    genshinUniforms.uWaterDeep.value.setHex(0x1b4668);
+    genshinUniforms.uWaterShallow.value.setHex(0x52888e);
+  } else {
+    genshinUniforms.uWaterDeep.value.setHex(0x147b94);
+    genshinUniforms.uWaterShallow.value.setHex(0x52d4c8);
+  }
 
   updateSkyUniforms(envSky, w);
   if (currentEnvRT) currentEnvRT.dispose();
@@ -1064,6 +1568,7 @@ function executeThanosDestructionWave() {
 
   // Apocalyptic purple-gold eclipse atmosphere!
   sky.visible = false;
+  genshinSkyDome.visible = false;
   scene.background = new THREE.Color(0x160922);
   scene.fog.color.setHex(0x28123a);
   scene.fog.density = 0.0017;
@@ -1682,7 +2187,7 @@ renderer.domElement.addEventListener('wheel', (e) => {
   if (cameraMode === 'drone') {
     camState.droneDist = Math.max(40, Math.min(460, camState.droneDist + e.deltaY * 0.18));
   } else if (cameraMode === '3p' || cameraMode === 'fly') {
-    camState.dist = Math.max(4.0, Math.min(36.0, camState.dist + e.deltaY * 0.014));
+    camState.dist = Math.max(2.2, Math.min(36.0, camState.dist + e.deltaY * 0.014));
   }
 }, { passive: true });
 
@@ -1824,7 +2329,7 @@ renderer.domElement.addEventListener('touchmove', (e) => {
     const delta = (pinchDist0 - d) * 0.06;
     pinchDist0 = d;
     if (cameraMode === 'drone') camState.droneDist = Math.max(40, Math.min(460, camState.droneDist + delta * 6));
-    else camState.dist = Math.max(4.0, Math.min(36.0, camState.dist + delta));
+    else camState.dist = Math.max(2.2, Math.min(36.0, camState.dist + delta));
     e.preventDefault();
     return;
   }
@@ -1885,13 +2390,27 @@ function animate(now) {
   const dt = Math.min(0.05, (now - lastTime) / 1000);
   lastTime = now;
 
-  // Drift clouds gently across sky & ripple 盛德池 pond water normal map!
-  cloudTex.offset.x += dt * 0.0045;
-  cloudTex.offset.y += dt * 0.0022;
+  // Advance Genshin atmosphere, drifting clouds, GLSL water waves, and living-world floating sun-motes/fireflies!
+  genshinUniforms.uTime.value += dt;
+  genshinSkyUniforms.uTime.value = genshinUniforms.uTime.value;
+  genshinSkyDome.position.copy(camera.position);
+  const nowSec = now * 0.001;
   if (pondWaterMat && pondWaterMat.normalMap) {
     pondWaterMat.normalMap.offset.x += dt * 0.035;
     pondWaterMat.normalMap.offset.y += dt * 0.018;
   }
+  // Keep drifting golden sun-motes / sakura petals / night fireflies orbiting gently around player!
+  const pCenter3 = campusToThree(player.x, player.y, player.z);
+  ambientMotes.position.set(pCenter3.x, 0, pCenter3.z);
+  const mArr = moteGeo.attributes.position.array;
+  for (let i = 0; i < moteCount; i++) {
+    const ph = motePhases[i];
+    mArr[i * 3]     += Math.sin(nowSec * 0.65 + ph) * 0.55 * dt;
+    mArr[i * 3 + 1] += (0.22 + Math.cos(nowSec * 0.8 + ph) * 0.28) * dt;
+    mArr[i * 3 + 2] += Math.cos(nowSec * 0.55 + ph) * 0.45 * dt;
+    if (mArr[i * 3 + 1] > 19.5) mArr[i * 3 + 1] = 0.7;
+  }
+  moteGeo.attributes.position.needsUpdate = true;
 
   let fwd = touchState.joyY, strafe = touchState.joyX, vertical = (touchState.up ? 1 : 0) - (touchState.down ? 1 : 0);
   if (keys.has('KeyW') || keys.has('ArrowUp')) fwd += 1;
@@ -1986,18 +2505,24 @@ function animate(now) {
       camera.lookAt(eye.clone().add(lookDir));
       speedModeEl.textContent = player.speed > 20 ? `第一视角极速 ${player.speed.toFixed(0)}m/s` : `第一视角飞行 ${player.speed.toFixed(0)}m/s`;
     } else {
-      // Gliding hover flight pose for smooth rounded student avatar!
+      // Gliding hover flight pose for Genshin rigged VRM or fallback avatar!
       const hoverBob = Math.sin(now * 0.004) * 0.08;
       avatar.root.position.copy(campusToThree(player.x, player.y, player.z + hoverBob));
       avatar.root.rotation.y = player.yaw;
-      const lean = Math.min(0.55, horizSpd * 0.022);
-      avatar.bodyGroup.rotation.x += (-lean - avatar.bodyGroup.rotation.x) * Math.min(1, dt * 8);
-      avatar.armL.rotation.x = 0.25 + lean * 0.8;
-      avatar.armR.rotation.x = 0.25 + lean * 0.8;
-      avatar.armL.rotation.z = 0.32;
-      avatar.armR.rotation.z = -0.32;
-      avatar.legL.rotation.x = 0.22 + lean * 0.4;
-      avatar.legR.rotation.x = 0.06 + lean * 0.3;
+      const lean = Math.min(0.45, horizSpd * 0.018);
+      if (avatar.isVrmRig) {
+        avatar.bodyGroup.position.y = 0;
+        avatar.bodyGroup.rotation.set(0, 0, 0);
+        animateVrmHumanoid(avatar.vrmBones, 'fly', player.animPhase, nowSec, isSprint, 0, activeCharId === 'female_student');
+      } else {
+        avatar.bodyGroup.rotation.x += (-lean - avatar.bodyGroup.rotation.x) * Math.min(1, dt * 8);
+        avatar.armL.rotation.x = 0.25 + lean * 0.8;
+        avatar.armR.rotation.x = 0.25 + lean * 0.8;
+        avatar.armL.rotation.z = 0.32;
+        avatar.armR.rotation.z = -0.32;
+        avatar.legL.rotation.x = 0.22 + lean * 0.4;
+        avatar.legR.rotation.x = 0.06 + lean * 0.3;
+      }
 
       const target = new THREE.Vector3(p3.x, p3.y + 1.4, p3.z);
       const dist = camState.dist;
@@ -2101,14 +2626,23 @@ function animate(now) {
         avatar.armR.rotation.set(2.3, 0, 0.55);
         speedModeEl.textContent = '元气比耶';
       } else {
-        avatar.armR.rotation.set(2.45, 0, 0.45 + Math.sin(skillState.t * 10) * 0.28);
+        if (avatar.isVrmRig) {
+          animateVrmHumanoid(avatar.vrmBones, 'skill', player.animPhase, nowSec, false, skillState.t, activeCharId === 'female_student');
+        } else {
+          avatar.armR.rotation.set(2.45, 0, 0.45 + Math.sin(skillState.t * 10) * 0.28);
+        }
         speedModeEl.textContent = '校园致意';
       }
     } else if (player.speed > 0.3) {
       player.animPhase += dt * (isSprint ? 13.5 : 8.5);
       const amp = isSprint ? 0.85 : 0.48;
       const s = Math.sin(player.animPhase);
-      if (avatar.isRealGlb) {
+      if (avatar.isVrmRig) {
+        avatar.bodyGroup.scale.set(1, 1, 1);
+        avatar.bodyGroup.position.y = Math.abs(Math.cos(player.animPhase)) * (isSprint ? 0.075 : 0.032);
+        avatar.bodyGroup.rotation.set(0, 0, 0);
+        animateVrmHumanoid(avatar.vrmBones, 'move', player.animPhase, nowSec, isSprint, 0, activeCharId === 'female_student');
+      } else if (avatar.isRealGlb) {
         // Cute energetic bounce + forward lean + waddle sway for real GLB Thanos & Naiwa!
         avatar.bodyGroup.scale.set(1, 1, 1);
         avatar.bodyGroup.position.y = Math.abs(Math.sin(player.animPhase)) * (isSprint ? 0.14 : 0.08);
@@ -2128,7 +2662,12 @@ function animate(now) {
       }
       speedModeEl.textContent = isSprint ? '奔跑中' : '漫步中';
     } else {
-      if (avatar.isRealGlb) {
+      if (avatar.isVrmRig) {
+        avatar.bodyGroup.scale.set(1, 1, 1);
+        avatar.bodyGroup.position.y = 0;
+        avatar.bodyGroup.rotation.set(0, 0, 0);
+        animateVrmHumanoid(avatar.vrmBones, 'idle', 0, nowSec, false, 0, activeCharId === 'female_student');
+      } else if (avatar.isRealGlb) {
         avatar.bodyGroup.scale.lerp(new THREE.Vector3(1, 1, 1), Math.min(1, dt * 10));
         avatar.bodyGroup.position.y = Math.sin(now * 0.0025) * 0.015;
         avatar.bodyGroup.rotation.x *= 0.85;
@@ -2193,10 +2732,8 @@ function animate(now) {
   drawMinimap();
   updateLabels();
 
-  // Fast direct render in Balanced Daytime; Composer + Bloom in Sunset/Night, Thanos Void, or Ultra Quality!
-  const useComposer = ultraQuality || WEATHERS[weatherIdx].night || worldDestroyed;
-  if (useComposer) composer.render();
-  else renderer.render(scene, camera);
+  // Always-on Genshin-style soft ACES Filmic Bloom for dreamy sunlit highlights, glowing clouds & rim-lit heroes!
+  composer.render();
 }
 
 async function init() {
@@ -2246,12 +2783,27 @@ async function init() {
           if (m.name && (m.name.includes('Roof_Jiangnan') || m.name.includes('Plaza_Granite'))) {
             m.envMapIntensity = 0.82;
           }
-          // Botanical leaf-cluster, grass tufts, pampas reeds & shrub cards: crisp double-sided alpha cutout + dappled shadows!
+          // Botanical leaf-cluster, grass tufts, pampas reeds & shrub cards: crisp double-sided alpha cutout + GPU wind sway!
           if (obj.name.includes('botanical_foliage') || (m.name && (m.name.startsWith('Mat_Leaf_') || m.name.startsWith('Mat_Foliage_')))) {
             m.side = THREE.DoubleSide;
             m.alphaTest = 0.36;
             m.transparent = false;
             m.depthWrite = true;
+            if (!m.userData._windInjected) {
+              m.userData._windInjected = true;
+              m.onBeforeCompile = (shader) => {
+                shader.uniforms.uWindTime = genshinUniforms.uTime;
+                shader.vertexShader = shader.vertexShader
+                  .replace('#include <common>', '#include <common>\nuniform float uWindTime;')
+                  .replace(
+                    '#include <begin_vertex>',
+                    `#include <begin_vertex>
+                     float wAmp = clamp(position.y * 0.045, 0.0, 0.16);
+                     transformed.x += sin(uWindTime * 2.1 + position.x * 0.35 + position.z * 0.28) * wAmp;
+                     transformed.z += cos(uWindTime * 1.7 + position.z * 0.32) * wAmp * 0.7;`
+                  );
+              };
+            }
           }
           // Glossy sky-reflective architectural glass windows & skylights
           if (m.name && (m.name.includes('Window_MullionGlass') || m.name.includes('Skylight_BlueGreen'))) {
@@ -2263,17 +2815,11 @@ async function init() {
           if (m.name && m.name.startsWith('Mat_Boulder_')) {
             if (m.normalMap) m.normalScale = new THREE.Vector2(1.45, 1.45);
           }
-          // Animated sky-reflective water normal map handle on 盛德池
+          // Upgrade 盛德池 pond water to custom animated GLSL Genshin Water Shader!
           if (obj.name.includes('Shengde_Pond') || (m.name && m.name.includes('Pond_LotusWater'))) {
-            pondWaterMat = m;
-            m.roughness = 0.06;
-            m.metalness = 0.30;
-            m.envMapIntensity = 2.15;
-            if (m.normalMap) {
-              m.normalMap.wrapS = THREE.RepeatWrapping;
-              m.normalMap.wrapT = THREE.RepeatWrapping;
-              m.normalMap.repeat.set(3, 2);
-            }
+            if (!genshinWaterMat) genshinWaterMat = createGenshinWaterMaterial();
+            obj.material = genshinWaterMat;
+            pondWaterMat = genshinWaterMat;
           }
           if (obj.name.startsWith('Sign_') || obj.name.startsWith('Plaque_')) {
             m.polygonOffset = true;
@@ -2438,8 +2984,8 @@ async function init() {
       if (found) teleportTo(found.pos[0], found.pos[1], found.look_at, found.name);
     } else {
       // Default spawn right outside South Gate facing due North toward the 1:1 sculpted stone boulder, twin Jiangnan gatehouses & 吉余楼!
-      camState.pitch = 0.11;
-      camState.dist = 11.5;
+      camState.pitch = 0.09;
+      camState.dist = 7.4;
       teleportTo(68.0, -135.8, [68.0, -116.0, 4.5], null);
     }
     if (params.get('cam')) setCameraMode(params.get('cam'), true);
@@ -2450,12 +2996,20 @@ async function init() {
       if (idx >= 0) applyWeather(idx);
     }
 
+    // Immediately load the 0.44MB Genshin-grade rigged Haizhou Boy protagonist BEFORE hiding loading mask!
+    loadingText.textContent = '正在加载二次元精模主角（海高枣红校服）…';
+    const boyTpl = await loadExternalCharTemplate('male_student');
+    if (boyTpl && activeCharId === 'male_student') {
+      attachRealGlbToAvatar('male_student', boyTpl);
+    }
+
     progressFill.style.width = '100%';
     loadingMask.classList.add('hidden');
-    showToast('欢迎来到海州高级中学！按 P 切换 5 位角色，按 R 释放技能');
+    showToast('✨ 欢迎来到原神级光影 · 海州高级中学！按 P 切换角色，按 R 释放技能');
     animate(performance.now());
-    // Silently preload the 3 high-detail community character GLBs in background for instant switching!
+    // Silently preload the remaining 4 high-detail community character GLBs in background!
     Promise.all([
+      loadExternalCharTemplate('female_student'),
       loadExternalCharTemplate('naiwa'),
       loadExternalCharTemplate('doubao'),
       loadExternalCharTemplate('miejianguo'),
