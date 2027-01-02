@@ -70,7 +70,7 @@ viewport.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 scene.fog = new THREE.FogExp2(0x9ec0e4, 0.00038);
 
-const camera = new THREE.PerspectiveCamera(54, window.innerWidth / window.innerHeight, 0.2, 1800);
+const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.2, 1800);
 
 // Post-processing composer (automatically used in Sunset/Night or Ultra mode; fast direct render in Balanced Daytime!)
 const composer = new EffectComposer(renderer);
@@ -794,102 +794,180 @@ function findVrmBones(root) {
   };
 }
 
-// Silky 60fps Genshin-style 54-Bone Humanoid Skeletal Animation Driver!
-function animateVrmHumanoid(bones, mode, phase, nowSec, isSprint, skillT, isFemale) {
+// Silky 60fps Anatomically-Exact Genshin-Grade 54-Bone Humanoid Animation Driver!
+// Verified VRoid glTF bone axes (identity rest, facing -Z, Left=-X, Right=+X, Up=+Y):
+//  - Spine/Chest/Head: -X leans FORWARD, +X tilts head UP
+//  - UpperLeg: +X kicks thigh FORWARD, -X extends thigh BACKWARD
+//  - LowerLeg (Knee): -X bends shin BACKWARD (anatomically natural!)
+//  - Foot: +X toes UP (dorsiflex), -X toes DOWN (plantarflex / pointed in flight!)
+//  - UpperArm (order 'XYZ': M = Rx * Ry * Rz): Rz(+1.22 L / -1.22 R) drops arm down to -Y, THEN Rx(+ forward / - back) swings cleanly!
+//  - LowerArm (Elbow): L_LowerArm.y < 0 bends LEFT forearm FORWARD; R_LowerArm.y > 0 bends RIGHT forearm FORWARD!
+function animateVrmHumanoid(bones, mode, phase, nowSec, isSprint, skillT, isFemale, dt = 0.016, flyInfo = null) {
   if (!bones) return;
-  const setR = (b, x, y, z) => { if (b) b.rotation.set(x, y, z); };
+  const aFast = 1.0 - Math.exp(-Math.min(dt, 0.06) * 14.0);
+  const aMed  = 1.0 - Math.exp(-Math.min(dt, 0.06) * 10.0);
+  const aSoft = 1.0 - Math.exp(-Math.min(dt, 0.06) * 7.5);
+  const lerpR = (b, x, y, z, a = aFast) => {
+    if (!b) return;
+    b.rotation.x += (x - b.rotation.x) * a;
+    b.rotation.y += (y - b.rotation.y) * a;
+    b.rotation.z += (z - b.rotation.z) * a;
+  };
 
   // Hair physics wind sway across all J_Sec_Hair* spring bones!
-  const windStr = mode === 'fly' ? 0.42 : (mode === 'move' ? (isSprint ? 0.30 : 0.16) : 0.06);
+  const flySpdF = flyInfo ? flyInfo.speedFactor : 0;
+  const windStr = mode === 'fly' ? (0.14 + flySpdF * 0.48) : (mode === 'move' ? (isSprint ? 0.34 : 0.14) : 0.04);
   for (let i = 0; i < bones.hairBones.length; i++) {
     const hb = bones.hairBones[i];
-    hb.rotation.x = windStr + Math.sin(nowSec * 3.2 + i * 0.7) * (0.04 + windStr * 0.25);
-    hb.rotation.z = Math.cos(nowSec * 2.4 + i * 0.5) * 0.05;
+    const tx = windStr + Math.sin(nowSec * (3.2 + flySpdF * 4.5) + i * 0.7) * (0.035 + windStr * 0.24);
+    const tz = Math.cos(nowSec * 2.5 + i * 0.5) * (0.04 + flySpdF * 0.06);
+    hb.rotation.x += (tx - hb.rotation.x) * aMed;
+    hb.rotation.z += (tz - hb.rotation.z) * aMed;
   }
 
   if (mode === 'fly') {
-    // Genshin Wind-Glide / Free-Flight Hero Pose!
-    setR(bones.spine, 0.24, 0, 0);
-    setR(bones.chest, 0.12, 0, 0);
-    setR(bones.head, -0.22, 0, 0);
-    setR(bones.lUpperArm, 0.15, -0.25, 0.48 + Math.sin(nowSec * 3.0) * 0.06);
-    setR(bones.rUpperArm, 0.15, 0.25, -0.48 - Math.sin(nowSec * 3.0) * 0.06);
-    setR(bones.lLowerArm, 0, -0.35, 0.12);
-    setR(bones.rLowerArm, 0, 0.35, -0.12);
-    setR(bones.lUpperLeg, 0.30, 0, 0.06);
-    setR(bones.rUpperLeg, 0.14, 0, -0.06);
-    setR(bones.lLowerLeg, -0.45, 0, 0);
-    setR(bones.rLowerLeg, -0.22, 0, 0);
+    // Seamless Blend: Weightless Upright Levitation (hover) <-> Aerodynamic Genshin Sky-Flight (cruise/boost)!
+    const f = flySpdF;
+    const flutter = Math.sin(nowSec * (2.6 + f * 3.8));
+    const flutter2 = Math.cos(nowSec * (2.1 + f * 3.0));
+    const bank = flyInfo ? flyInfo.bank : 0;
+
+    // Gentle spine arch + chin raised so hero gazes smoothly ahead through the sky!
+    lerpR(bones.hips,  0, 0, bank * 0.12, aSoft);
+    lerpR(bones.spine, -0.04 - f * 0.10, 0, -bank * 0.08, aSoft);
+    lerpR(bones.chest, 0.02 + f * 0.08, 0, -bank * 0.06, aSoft);
+    lerpR(bones.head,  0.08 + f * 0.52, -bank * 0.18, -bank * 0.10, aSoft);
+
+    // Arms: buoyant relaxed poise when hovering -> sleek swept-back anime sky-soaring arms (NOT stiff T-pose!) when cruising!
+    const armX = 0.06 * (1 - f) + (-0.54) * f + flutter * (0.04 + 0.03 * f);
+    const armZ = 1.08 * (1 - f) + 1.04 * f + flutter2 * 0.03;
+    lerpR(bones.lShoulder, 0, 0, 0.05 * (1 - f) - 0.04 * f, aSoft);
+    lerpR(bones.rShoulder, 0, 0, -0.05 * (1 - f) + 0.04 * f, aSoft);
+    lerpR(bones.lUpperArm, armX, -0.08 * f, armZ, aMed);
+    lerpR(bones.rUpperArm, armX,  0.08 * f, -armZ, aMed);
+    // Natural forward-curved elbows (L negative Y, R positive Y!)
+    const elbowFly = 0.32 * (1 - f) + 0.44 * f;
+    lerpR(bones.lLowerArm, 0, -elbowFly, 0.04, aMed);
+    lerpR(bones.rLowerArm, 0,  elbowFly, -0.04, aMed);
+
+    // Legs: graceful asymmetric air-tuck in hover -> streamlined trailing glide legs at speed!
+    const lThighX = 0.34 * (1 - f) + (-0.16) * f + flutter * 0.04;
+    const rThighX = -0.06 * (1 - f) + (-0.28) * f - flutter * 0.04;
+    const lKneeX  = -0.66 * (1 - f) + (-0.36) * f - flutter2 * 0.05;
+    const rKneeX  = -0.22 * (1 - f) + (-0.14) * f + flutter2 * 0.04;
+    lerpR(bones.lUpperLeg, lThighX, 0, 0.04, aMed);
+    lerpR(bones.rUpperLeg, rThighX, 0, -0.04, aMed);
+    lerpR(bones.lLowerLeg, lKneeX, 0, 0, aMed);
+    lerpR(bones.rLowerLeg, rKneeX, 0, 0, aMed);
+    // Pointed toes trailing in the airflow!
+    lerpR(bones.lFoot, -0.40 - f * 0.24, 0, 0, aMed);
+    lerpR(bones.rFoot, -0.44 - f * 0.24, 0, 0, aMed);
     return;
   }
 
   if (mode === 'skill') {
-    // Cheerful Genshin Protagonist Wave / Spin Emote!
-    const wv = Math.sin(skillT * 11.0);
-    setR(bones.spine, -0.04, 0, 0);
-    setR(bones.chest, 0, Math.sin(skillT * 2.5) * 0.08, 0);
-    setR(bones.head, -0.04, -0.06, wv * 0.06);
+    // Cheerful Genshin Protagonist Wave / Cheer Emote!
+    const wv = Math.sin(skillT * 10.5);
+    lerpR(bones.hips,  0, 0, 0, aMed);
+    lerpR(bones.spine, 0.04, 0, 0, aMed);
+    lerpR(bones.chest, 0.02, Math.sin(skillT * 2.5) * 0.07, 0, aMed);
+    lerpR(bones.head,  0.04, -0.06, wv * 0.06, aMed);
+    lerpR(bones.lShoulder, 0, 0, 0, aMed);
+    lerpR(bones.rShoulder, 0, 0, 0, aMed);
     if (isFemale) {
-      // Energetic two-hand anime cheer + happy tilt!
-      setR(bones.lUpperArm, -0.18, 0, -0.82 + wv * 0.12);
-      setR(bones.lLowerArm, 0, 0, -0.55);
-      setR(bones.rUpperArm, -0.18, 0, 0.82 - wv * 0.12);
-      setR(bones.rLowerArm, 0, 0, 0.55);
+      lerpR(bones.lUpperArm, 0.25, 0, -0.78 + wv * 0.14, aFast);
+      lerpR(bones.lLowerArm, 0, -0.55, 0, aFast);
+      lerpR(bones.rUpperArm, 0.25, 0,  0.78 - wv * 0.14, aFast);
+      lerpR(bones.rLowerArm, 0,  0.55, 0, aFast);
     } else {
-      // Cool friendly overhead right-hand wave!
-      setR(bones.lUpperArm, 0.06, 0, 1.18);
-      setR(bones.lLowerArm, 0, 0, 0.15);
-      setR(bones.rUpperArm, -0.15, 0, 0.88 + wv * 0.16);
-      setR(bones.rLowerArm, 0, 0, 0.65 + wv * 0.24);
+      lerpR(bones.lUpperArm, 0.06, 0, 1.22, aFast);
+      lerpR(bones.lLowerArm, 0, -0.20, 0, aFast);
+      lerpR(bones.rUpperArm, 0.22, 0,  0.86 + wv * 0.18, aFast);
+      lerpR(bones.rLowerArm, 0,  0.65 + wv * 0.20, 0, aFast);
     }
-    setR(bones.lUpperLeg, 0, 0, 0.03);
-    setR(bones.rUpperLeg, 0, 0, -0.03);
-    setR(bones.lLowerLeg, 0, 0, 0);
-    setR(bones.rLowerLeg, 0, 0, 0);
+    lerpR(bones.lUpperLeg, 0, 0, 0.03, aMed);
+    lerpR(bones.rUpperLeg, 0, 0, -0.03, aMed);
+    lerpR(bones.lLowerLeg, -0.03, 0, 0, aMed);
+    lerpR(bones.rLowerLeg, -0.03, 0, 0, aMed);
+    lerpR(bones.lFoot, 0, 0, 0, aMed);
+    lerpR(bones.rFoot, 0, 0, 0, aMed);
     return;
   }
 
   if (mode === 'move') {
-    // Silky Genshin Walk & Sprint Cycle!
+    // Anatomically-Exact Genshin Walk & Athletic Sprint Cycle!
     const s = Math.sin(phase);
-    const c = Math.cos(phase);
-    const legAmp = isSprint ? 0.78 : 0.44;
-    const armAmp = isSprint ? 0.72 : 0.38;
-    const lean = isSprint ? 0.18 : 0.06;
+    const sLag = Math.sin(phase - 0.95); // Natural knee recovery phase lag!
+    const sPush = Math.cos(phase);
 
-    setR(bones.spine, lean, -s * 0.07, 0);
-    setR(bones.chest, lean * 0.5, -s * 0.06, 0);
-    setR(bones.head, -lean * 0.9, s * 0.04, 0);
+    const leanSpine = isSprint ? -0.22 : -0.07; // -X = natural FORWARD athletic lean!
+    const leanChest = isSprint ? -0.14 : -0.04;
+    const headComp  = isSprint ?  0.30 :  0.09; // +X = eyes stay level & forward!
+    const twist     = isSprint ?  0.12 :  0.06;
 
-    // Relax arms naturally at sides (Z ±1.18) + swing forward/back (Y/X) + natural elbow bend!
-    setR(bones.lUpperArm, 0, -s * armAmp, 1.18);
-    setR(bones.rUpperArm, 0, -s * armAmp, -1.18);
-    setR(bones.lLowerArm, 0, Math.max(0.18, 0.35 - s * 0.35), 0);
-    setR(bones.rLowerArm, 0, -Math.max(0.18, 0.35 + s * 0.35), 0);
+    lerpR(bones.hips,  0,  s * twist, s * (isSprint ? 0.035 : 0.02), aFast);
+    lerpR(bones.spine, leanSpine, -s * twist * 0.9, 0, aFast);
+    lerpR(bones.chest, leanChest, -s * twist * 1.1, 0, aFast);
+    lerpR(bones.head,  headComp,   s * twist * 0.7, 0, aFast);
 
-    // Natural hip & knee flexion!
-    setR(bones.lUpperLeg, s * legAmp, 0, 0.02);
-    setR(bones.rUpperLeg, -s * legAmp, 0, -0.02);
-    const lKnee = Math.max(0, -c * (isSprint ? 0.95 : 0.48) + 0.14);
-    const rKnee = Math.max(0, c * (isSprint ? 0.95 : 0.48) + 0.14);
-    setR(bones.lLowerLeg, -lKnee, 0, 0);
-    setR(bones.rLowerLeg, -rKnee, 0, 0);
+    // Opposite Arm Swing using clean XYZ order: Rz drops arm cleanly to side, Rx swings strictly forward (+X) & back (-X)!
+    const armFwdAmp  = isSprint ? 0.84 : 0.40;
+    const armDropZ   = isSprint ? 1.12 : 1.22;
+    const lArmX = -s * armFwdAmp + (isSprint ? 0.08 : 0.02);
+    const rArmX =  s * armFwdAmp + (isSprint ? 0.08 : 0.02);
+    lerpR(bones.lShoulder, 0, -s * (isSprint ? 0.08 : 0.03), 0.02, aFast);
+    lerpR(bones.rShoulder, 0,  s * (isSprint ? 0.08 : 0.03), -0.02, aFast);
+    lerpR(bones.lUpperArm, lArmX, 0,  armDropZ, aFast);
+    lerpR(bones.rUpperArm, rArmX, 0, -armDropZ, aFast);
+
+    // Natural FORWARD elbow bend (L negative Y, R positive Y — athletic 85° pump during sprint, relaxed swing during walk!)
+    const baseElb = isSprint ? 1.18 : 0.24;
+    const pumpElb = isSprint ? 0.38 : 0.28;
+    const lElb = baseElb + Math.max(0, -s) * pumpElb;
+    const rElb = baseElb + Math.max(0,  s) * pumpElb;
+    lerpR(bones.lLowerArm, 0, -lElb, 0, aFast);
+    lerpR(bones.rLowerArm, 0,  rElb, 0, aFast);
+
+    // Full Natural Stride: Thigh drives high forward (+X) and extends cleanly behind (-X)!
+    const legFwd = isSprint ? 0.86 : 0.46;
+    const legBck = isSprint ? 0.68 : 0.38;
+    const lHipX = s >= 0 ? s * legFwd : s * legBck;
+    const rHipX = -s >= 0 ? -s * legFwd : -s * legBck;
+    lerpR(bones.lUpperLeg, lHipX, 0,  0.02, aFast);
+    lerpR(bones.rUpperLeg, rHipX, 0, -0.02, aFast);
+
+    // Realistic Knee Flexion (-X bends shin cleanly BACKWARD during swing recovery, near straight at heel strike!)
+    const kneeMax = isSprint ? 1.32 : 0.66;
+    const lKnee = Math.max(0.05, Math.max(0, -sLag) * kneeMax + (isSprint ? 0.14 : 0.04));
+    const rKnee = Math.max(0.05, Math.max(0,  sLag) * kneeMax + (isSprint ? 0.14 : 0.04));
+    lerpR(bones.lLowerLeg, -lKnee, 0, 0, aFast);
+    lerpR(bones.rLowerLeg, -rKnee, 0, 0, aFast);
+
+    // Natural Ankle Plantar/Dorsiflexion (push-off toe point & soft heel strike!)
+    const footAmp = isSprint ? 0.34 : 0.18;
+    lerpR(bones.lFoot, -Math.max(0, -s) * footAmp + Math.max(0, sPush) * 0.12, 0, 0, aFast);
+    lerpR(bones.rFoot, -Math.max(0,  s) * footAmp + Math.max(0, -sPush) * 0.12, 0, 0, aFast);
     return;
   }
 
-  // Graceful Relaxed Genshin Standing Idle (A-pose arms at sides + breathing + gentle head micro-look!)
-  const breath = Math.sin(nowSec * 2.1);
-  setR(bones.spine, breath * 0.015, 0, 0);
-  setR(bones.chest, breath * 0.02, 0, 0);
-  setR(bones.head, Math.sin(nowSec * 0.8) * 0.03, Math.sin(nowSec * 0.55) * 0.08, 0);
-  setR(bones.lUpperArm, 0.04, 0.05, 1.24 + breath * 0.025);
-  setR(bones.rUpperArm, 0.04, -0.05, -1.24 - breath * 0.025);
-  setR(bones.lLowerArm, 0, 0.16, 0.06);
-  setR(bones.rLowerArm, 0, -0.16, -0.06);
-  setR(bones.lUpperLeg, 0, 0, 0.025);
-  setR(bones.rUpperLeg, 0, 0, -0.025);
-  setR(bones.lLowerLeg, -0.02, 0, 0);
-  setR(bones.rLowerLeg, -0.02, 0, 0);
+  // Graceful Relaxed Genshin Standing Idle (gentle breathing, soft natural elbow bend, subtle head micro-look!)
+  const breath = Math.sin(nowSec * 2.0);
+  lerpR(bones.hips,  0, 0, Math.sin(nowSec * 0.85) * 0.014, aMed);
+  lerpR(bones.spine, -0.02 + breath * 0.014, 0, 0, aMed);
+  lerpR(bones.chest, breath * 0.018, 0, 0, aMed);
+  lerpR(bones.head,  0.02 + Math.sin(nowSec * 0.8) * 0.025, Math.sin(nowSec * 0.55) * 0.075, 0, aSoft);
+  lerpR(bones.lShoulder, 0, 0, 0.02, aMed);
+  lerpR(bones.rShoulder, 0, 0, -0.02, aMed);
+  lerpR(bones.lUpperArm, 0.04, 0,  1.25 + breath * 0.02, aMed);
+  lerpR(bones.rUpperArm, 0.04, 0, -1.25 - breath * 0.02, aMed);
+  lerpR(bones.lLowerArm, 0, -0.18, 0, aMed);
+  lerpR(bones.rLowerArm, 0,  0.18, 0, aMed);
+  lerpR(bones.lUpperLeg, 0.01, 0,  0.028, aMed);
+  lerpR(bones.rUpperLeg, 0.01, 0, -0.028, aMed);
+  lerpR(bones.lLowerLeg, -0.03, 0, 0, aMed);
+  lerpR(bones.rLowerLeg, -0.03, 0, 0, aMed);
+  lerpR(bones.lFoot, 0, 0, 0, aMed);
+  lerpR(bones.rFoot, 0, 0, 0, aMed);
 }
 
 function attachRealGlbToAvatar(charId, tpl) {
@@ -911,9 +989,12 @@ function attachRealGlbToAvatar(charId, tpl) {
     avatar.isVrmRig = true;
     avatar.isRealGlb = true;
     avatar.realModel = model;
-    avatar.camTargetY = 1.24;
+    avatar.camTargetY = 1.18;
     avatar.vrmBones = findVrmBones(model);
-    animateVrmHumanoid(avatar.vrmBones, 'idle', 0, 0, false, 0, charId === 'female_student');
+    if (avatar.vrmBones.lUpperArm) avatar.vrmBones.lUpperArm.rotation.order = 'XYZ';
+    if (avatar.vrmBones.rUpperArm) avatar.vrmBones.rUpperArm.rotation.order = 'XYZ';
+    // Snap directly to clean natural standing pose on initial attach!
+    animateVrmHumanoid(avatar.vrmBones, 'idle', 0, 0, false, 0, charId === 'female_student', 1.0);
     // Ground shoe soles flush on ground (y = 0) using ToeBase bone world height!
     model.updateMatrixWorld(true);
     let footBone = null;
@@ -1114,8 +1195,10 @@ const player = {
 
 const camState = {
   yaw: 0.0,
-  pitch: 0.14,
-  dist: 10.2,
+  pitch: 0.13,
+  dist: 3.45,
+  dynDist: 0.0,
+  flyBank: 0.0,
   droneTarget: new THREE.Vector3(10, 4, 10),
   droneYaw: 0.52,
   dronePitch: 0.54,
@@ -2187,7 +2270,7 @@ renderer.domElement.addEventListener('wheel', (e) => {
   if (cameraMode === 'drone') {
     camState.droneDist = Math.max(40, Math.min(460, camState.droneDist + e.deltaY * 0.18));
   } else if (cameraMode === '3p' || cameraMode === 'fly') {
-    camState.dist = Math.max(2.2, Math.min(36.0, camState.dist + e.deltaY * 0.014));
+    camState.dist = Math.max(1.8, Math.min(24.0, camState.dist + e.deltaY * 0.012));
   }
 }, { passive: true });
 
@@ -2329,7 +2412,7 @@ renderer.domElement.addEventListener('touchmove', (e) => {
     const delta = (pinchDist0 - d) * 0.06;
     pinchDist0 = d;
     if (cameraMode === 'drone') camState.droneDist = Math.max(40, Math.min(460, camState.droneDist + delta * 6));
-    else camState.dist = Math.max(2.2, Math.min(36.0, camState.dist + delta));
+    else camState.dist = Math.max(1.8, Math.min(24.0, camState.dist + delta));
     e.preventDefault();
     return;
   }
@@ -2484,13 +2567,17 @@ function animate(now) {
 
     const horizSpd = Math.hypot(player.vx, player.vy);
     player.speed = Math.hypot(player.vx, player.vy, player.vz);
+    let yawTurnRate = 0;
     if (horizSpd > 0.6) {
       const targetYaw = Math.atan2(-player.vx, player.vy);
       let diff = targetYaw - player.yaw;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
+      yawTurnRate = diff;
       player.yaw += diff * Math.min(1, dt * 10);
     }
+    const targetBank = Math.max(-0.42, Math.min(0.42, -yawTurnRate * 0.55 - strafe * 0.24));
+    camState.flyBank += (targetBank - camState.flyBank) * Math.min(1, dt * 7);
 
     const p3 = campusToThree(player.x, player.y, player.z);
     if (cameraMode === '1p_fly') {
@@ -2505,33 +2592,49 @@ function animate(now) {
       camera.lookAt(eye.clone().add(lookDir));
       speedModeEl.textContent = player.speed > 20 ? `第一视角极速 ${player.speed.toFixed(0)}m/s` : `第一视角飞行 ${player.speed.toFixed(0)}m/s`;
     } else {
-      // Gliding hover flight pose for Genshin rigged VRM or fallback avatar!
-      const hoverBob = Math.sin(now * 0.004) * 0.08;
+      // Natural Aerodynamic Genshin Flight / Graceful Levitation + Turn Banking!
+      const speedFactor = Math.min(1.0, horizSpd / 14.0);
+      const hoverBob = Math.sin(now * 0.0036) * (0.09 * (1 - speedFactor * 0.55));
       avatar.root.position.copy(campusToThree(player.x, player.y, player.z + hoverBob));
       avatar.root.rotation.y = player.yaw;
-      const lean = Math.min(0.45, horizSpd * 0.018);
+      const climbTilt = Math.max(-0.22, Math.min(0.22, player.vz * 0.015));
+      const targetBodyPitch = -(0.06 + speedFactor * (isSprint ? 0.58 : 0.42)) + climbTilt;
       if (avatar.isVrmRig) {
-        avatar.bodyGroup.position.y = 0;
-        avatar.bodyGroup.rotation.set(0, 0, 0);
-        animateVrmHumanoid(avatar.vrmBones, 'fly', player.animPhase, nowSec, isSprint, 0, activeCharId === 'female_student');
+        avatar.bodyGroup.position.y += (speedFactor * 0.14 - avatar.bodyGroup.position.y) * Math.min(1, dt * 6);
+        avatar.bodyGroup.rotation.x += (targetBodyPitch - avatar.bodyGroup.rotation.x) * Math.min(1, dt * 7);
+        avatar.bodyGroup.rotation.y += (0 - avatar.bodyGroup.rotation.y) * Math.min(1, dt * 8);
+        avatar.bodyGroup.rotation.z += (camState.flyBank - avatar.bodyGroup.rotation.z) * Math.min(1, dt * 7);
+        animateVrmHumanoid(
+          avatar.vrmBones, 'fly', player.animPhase, nowSec, isSprint, 0,
+          activeCharId === 'female_student', dt, { speedFactor, bank: camState.flyBank }
+        );
       } else {
-        avatar.bodyGroup.rotation.x += (-lean - avatar.bodyGroup.rotation.x) * Math.min(1, dt * 8);
-        avatar.armL.rotation.x = 0.25 + lean * 0.8;
-        avatar.armR.rotation.x = 0.25 + lean * 0.8;
-        avatar.armL.rotation.z = 0.32;
-        avatar.armR.rotation.z = -0.32;
-        avatar.legL.rotation.x = 0.22 + lean * 0.4;
-        avatar.legR.rotation.x = 0.06 + lean * 0.3;
+        avatar.bodyGroup.rotation.x += (targetBodyPitch - avatar.bodyGroup.rotation.x) * Math.min(1, dt * 8);
+        avatar.bodyGroup.rotation.z += (camState.flyBank - avatar.bodyGroup.rotation.z) * Math.min(1, dt * 7);
+        avatar.armL.rotation.x = 0.25 + speedFactor * 0.65;
+        avatar.armR.rotation.x = 0.25 + speedFactor * 0.65;
+        avatar.armL.rotation.z = 0.36;
+        avatar.armR.rotation.z = -0.36;
+        avatar.legL.rotation.x = 0.24 + speedFactor * 0.38;
+        avatar.legR.rotation.x = 0.08 + speedFactor * 0.26;
       }
 
-      const target = new THREE.Vector3(p3.x, p3.y + 1.4, p3.z);
-      const dist = camState.dist;
+      // Dynamic Genshin flight camera pull-back & cinematic FOV speed feel (keeping character large & clear!)
+      const wantDyn = 0.45 + speedFactor * (isSprint ? 0.95 : 0.55);
+      camState.dynDist += (wantDyn - camState.dynDist) * Math.min(1, dt * 5);
+      const wantFov = 48 + speedFactor * (isSprint ? 7.5 : 4.0);
+      if (Math.abs(camera.fov - wantFov) > 0.05) {
+        camera.fov += (wantFov - camera.fov) * Math.min(1, dt * 5);
+        camera.updateProjectionMatrix();
+      }
+      const target = new THREE.Vector3(p3.x, p3.y + 1.18, p3.z);
+      const dist = camState.dist + camState.dynDist;
       const desiredPos = new THREE.Vector3(
         target.x + Math.sin(camState.yaw) * Math.cos(camState.pitch) * dist,
-        target.y + Math.sin(camState.pitch) * dist + 0.3,
+        target.y + Math.sin(camState.pitch) * dist + 0.22,
         target.z + Math.cos(camState.yaw) * Math.cos(camState.pitch) * dist
       );
-      if (desiredPos.y < 0.8) desiredPos.y = 0.8;
+      if (desiredPos.y < 0.7) desiredPos.y = 0.7;
       camera.position.lerp(desiredPos, Math.min(1, dt * 10));
       camera.lookAt(target);
       speedModeEl.textContent = player.speed > 20 ? `极速飞行 ${player.speed.toFixed(0)}m/s` : `自由飞行 ${player.speed.toFixed(0)}m/s`;
@@ -2627,21 +2730,27 @@ function animate(now) {
         speedModeEl.textContent = '元气比耶';
       } else {
         if (avatar.isVrmRig) {
-          animateVrmHumanoid(avatar.vrmBones, 'skill', player.animPhase, nowSec, false, skillState.t, activeCharId === 'female_student');
+          avatar.bodyGroup.rotation.x *= 0.85;
+          avatar.bodyGroup.rotation.z *= 0.85;
+          animateVrmHumanoid(avatar.vrmBones, 'skill', player.animPhase, nowSec, false, skillState.t, activeCharId === 'female_student', dt);
         } else {
           avatar.armR.rotation.set(2.45, 0, 0.45 + Math.sin(skillState.t * 10) * 0.28);
         }
         speedModeEl.textContent = '校园致意';
       }
     } else if (player.speed > 0.3) {
-      player.animPhase += dt * (isSprint ? 13.5 : 8.5);
+      player.animPhase += dt * (isSprint ? 13.0 : 8.2);
       const amp = isSprint ? 0.85 : 0.48;
       const s = Math.sin(player.animPhase);
       if (avatar.isVrmRig) {
         avatar.bodyGroup.scale.set(1, 1, 1);
-        avatar.bodyGroup.position.y = Math.abs(Math.cos(player.animPhase)) * (isSprint ? 0.075 : 0.032);
-        avatar.bodyGroup.rotation.set(0, 0, 0);
-        animateVrmHumanoid(avatar.vrmBones, 'move', player.animPhase, nowSec, isSprint, 0, activeCharId === 'female_student');
+        const bobTarget = Math.abs(Math.sin(player.animPhase)) * (isSprint ? 0.085 : 0.036);
+        avatar.bodyGroup.position.y += (bobTarget - avatar.bodyGroup.position.y) * Math.min(1, dt * 16);
+        // Smoothly settle flight pitch/bank back to crisp upright ground run!
+        avatar.bodyGroup.rotation.x *= Math.exp(-dt * 10);
+        avatar.bodyGroup.rotation.y *= Math.exp(-dt * 10);
+        avatar.bodyGroup.rotation.z *= Math.exp(-dt * 10);
+        animateVrmHumanoid(avatar.vrmBones, 'move', player.animPhase, nowSec, isSprint, 0, activeCharId === 'female_student', dt);
       } else if (avatar.isRealGlb) {
         // Cute energetic bounce + forward lean + waddle sway for real GLB Thanos & Naiwa!
         avatar.bodyGroup.scale.set(1, 1, 1);
@@ -2664,9 +2773,11 @@ function animate(now) {
     } else {
       if (avatar.isVrmRig) {
         avatar.bodyGroup.scale.set(1, 1, 1);
-        avatar.bodyGroup.position.y = 0;
-        avatar.bodyGroup.rotation.set(0, 0, 0);
-        animateVrmHumanoid(avatar.vrmBones, 'idle', 0, nowSec, false, 0, activeCharId === 'female_student');
+        avatar.bodyGroup.position.y *= Math.exp(-dt * 10);
+        avatar.bodyGroup.rotation.x *= Math.exp(-dt * 10);
+        avatar.bodyGroup.rotation.y *= Math.exp(-dt * 10);
+        avatar.bodyGroup.rotation.z *= Math.exp(-dt * 10);
+        animateVrmHumanoid(avatar.vrmBones, 'idle', 0, nowSec, false, 0, activeCharId === 'female_student', dt);
       } else if (avatar.isRealGlb) {
         avatar.bodyGroup.scale.lerp(new THREE.Vector3(1, 1, 1), Math.min(1, dt * 10));
         avatar.bodyGroup.position.y = Math.sin(now * 0.0025) * 0.015;
@@ -2704,14 +2815,23 @@ function animate(now) {
       );
       camera.lookAt(eye.clone().add(lookDir));
     } else {
-      const target = new THREE.Vector3(p3.x, p3.y + (avatar.camTargetY || 2.25), p3.z);
-      const dist = camState.dist;
+      // Genshin-style prominent hero camera: character fills ~48% viewport height with dynamic sprint pullback & FOV boost!
+      const isActivelyRunning = player.speed > 0.3 && isSprint;
+      const wantDyn = isActivelyRunning ? 0.55 : (player.speed > 0.3 ? 0.16 : 0.0);
+      camState.dynDist += (wantDyn - camState.dynDist) * Math.min(1, dt * 6);
+      const wantFov = isActivelyRunning ? 52.5 : 48.0;
+      if (Math.abs(camera.fov - wantFov) > 0.05) {
+        camera.fov += (wantFov - camera.fov) * Math.min(1, dt * 6);
+        camera.updateProjectionMatrix();
+      }
+      const target = new THREE.Vector3(p3.x, p3.y + (avatar.camTargetY || 1.18), p3.z);
+      const dist = camState.dist + camState.dynDist;
       const desiredPos = new THREE.Vector3(
         target.x + Math.sin(camState.yaw) * Math.cos(camState.pitch) * dist,
-        target.y + Math.sin(camState.pitch) * dist + 0.35,
+        target.y + Math.sin(camState.pitch) * dist + 0.16,
         target.z + Math.cos(camState.yaw) * Math.cos(camState.pitch) * dist
       );
-      if (desiredPos.y < p3.y + 0.9) desiredPos.y = p3.y + 0.9;
+      if (desiredPos.y < p3.y + 0.55) desiredPos.y = p3.y + 0.55;
       camera.position.lerp(desiredPos, Math.min(1, dt * 12));
       camera.lookAt(target);
     }
@@ -2983,9 +3103,9 @@ async function init() {
       const found = layout.landmarks.find((l) => l.id === params.get('lm'));
       if (found) teleportTo(found.pos[0], found.pos[1], found.look_at, found.name);
     } else {
-      // Default spawn right outside South Gate facing due North toward the 1:1 sculpted stone boulder, twin Jiangnan gatehouses & 吉余楼!
-      camState.pitch = 0.09;
-      camState.dist = 7.4;
+      // Default Genshin-proportion 3rd-person framing: hero fills ~52% viewport height facing South Gate & 吉余楼!
+      camState.pitch = 0.12;
+      camState.dist = 3.45;
       teleportTo(68.0, -135.8, [68.0, -116.0, 4.5], null);
     }
     if (params.get('cam')) setCameraMode(params.get('cam'), true);
