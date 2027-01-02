@@ -6,6 +6,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { CHARACTER_CATALOG, createCharacterRig, resetCharacterJoints } from './characters.js';
 
@@ -59,28 +60,94 @@ function showToast(msg) {
 let ultraQuality = false;
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.88;
+renderer.toneMappingExposure = 0.91;
 viewport.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.FogExp2(0x9ec0e4, 0.00038);
+scene.fog = new THREE.FogExp2(0x8ccfff, 0.00017);
 
 const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.2, 1800);
 
-// Post-processing composer (automatically used in Sunset/Night or Ultra mode; fast direct render in Balanced Daytime!)
+// AAA Filmic Post-Processing Pipeline: Render -> Selective Bloom -> ACES Output -> AAA Grading/Sharpen/Vignette!
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
 const bloomPass = new UnrealBloomPass(
   new THREE.Vector2(window.innerWidth, window.innerHeight),
-  0.14, 0.45, 0.88
+  0.14, 0.45, 0.97
 );
 composer.addPass(bloomPass);
 composer.addPass(new OutputPass());
+
+const aaaGradePass = new ShaderPass({
+  uniforms: {
+    tDiffuse: { value: null },
+    uRes: { value: new THREE.Vector2(window.innerWidth, window.innerHeight) },
+    uSharpen: { value: 0.24 },
+    uVibrance: { value: 0.14 },
+    uVignette: { value: 0.15 },
+    uWarmth: { value: 1.0 },
+  },
+  vertexShader: `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: `
+    uniform sampler2D tDiffuse;
+    uniform vec2 uRes;
+    uniform float uSharpen;
+    uniform float uVibrance;
+    uniform float uVignette;
+    uniform float uWarmth;
+    varying vec2 vUv;
+
+    void main() {
+      vec2 px = 1.0 / max(uRes, vec2(1.0));
+      vec3 c  = texture2D(tDiffuse, vUv).rgb;
+      vec3 cN = texture2D(tDiffuse, vUv + vec2(0.0, px.y)).rgb;
+      vec3 cS = texture2D(tDiffuse, vUv - vec2(0.0, px.y)).rgb;
+      vec3 cE = texture2D(tDiffuse, vUv + vec2(px.x, 0.0)).rgb;
+      vec3 cW = texture2D(tDiffuse, vUv - vec2(px.x, 0.0)).rgb;
+
+      // Adaptive micro-detail unsharp mask (4K-crisp architectural bricks, foliage & anime eyes without harsh halos)
+      vec3 avg = 0.25 * (cN + cS + cE + cW);
+      vec3 detail = clamp(c - avg, vec3(-0.08), vec3(0.08));
+      vec3 col = clamp(c + detail * uSharpen, 0.0, 1.0);
+
+      // AAA Genshin/UE5 Split-Tone Filmic Grading (luminous cool-blue shadow lift + warm honey-gold highlights)
+      float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
+      vec3 shadowTint = vec3(-0.010, 0.002, 0.020) * (1.0 - smoothstep(0.0, 0.48, luma));
+      vec3 hiTint = vec3(0.016, 0.009, -0.008) * smoothstep(0.45, 1.0, luma) * uWarmth;
+      col = clamp(col + shadowTint + hiTint, 0.0, 1.0);
+
+      // Gentle filmic S-curve micro-contrast
+      vec3 sCurve = col * col * (3.0 - 2.0 * col);
+      col = mix(col, sCurve, 0.14);
+
+      // Smart color vibrance (boosts muted masonry/greens without clipping saturated reds!)
+      float mx = max(col.r, max(col.g, col.b));
+      float mn = min(col.r, min(col.g, col.b));
+      float sat = mx - mn;
+      float vibAmt = uVibrance * (1.0 - sat * 0.65);
+      col = clamp(mix(vec3(luma), col, 1.0 + vibAmt), 0.0, 1.0);
+
+      // Subtle AAA cinema lens vignette
+      vec2 d = vUv - 0.5;
+      float vig = 1.0 - dot(d, d) * uVignette * 2.1;
+      col *= clamp(vig, 0.78, 1.0);
+
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `,
+});
+composer.addPass(aaaGradePass);
 
 // ---------------------------------------------------------------------------
 // Genshin Impact-Grade Stylized Sky Dome (Mondstadt Vivid Azure + Painterly Cumulus Clouds!)
@@ -204,19 +271,19 @@ envSky.scale.setScalar(80);
 envScene.add(envSky);
 
 // ---------------------------------------------------------------------------
-// Genshin Impact-Grade Multi-Light Rig (Warm Honey Sun + Luminous Sky-Blue Shadow Bounce!)
+// AAA Multi-Light Rig (Warm Honey Sun + Luminous Sky-Blue & Sunlit Grass GI Bounce!)
 // ---------------------------------------------------------------------------
-const hemiLight = new THREE.HemisphereLight(0x6ec2ff, 0x9b8c68, 0.86);
+const hemiLight = new THREE.HemisphereLight(0x6ac4ff, 0x829e68, 0.72);
 scene.add(hemiLight);
 
-const sunLight = new THREE.DirectionalLight(0xfff0cc, 3.35);
+const sunLight = new THREE.DirectionalLight(0xfff3d4, 2.68);
 sunLight.castShadow = true;
-sunLight.shadow.mapSize.set(2048, 2048); // Crisp ~3.8cm/texel over tight 78m follow-box!
+sunLight.shadow.mapSize.set(3072, 3072); // AAA ~1.8cm/texel razor-crisp architectural & hero shadows!
 sunLight.shadow.camera.near = 10;
 sunLight.shadow.camera.far = 700;
-sunLight.shadow.bias = -0.00014;
-sunLight.shadow.normalBias = 0.026;
-sunLight.shadow.radius = 2.8;
+sunLight.shadow.bias = -0.00012;
+sunLight.shadow.normalBias = 0.022;
+sunLight.shadow.radius = 2.4;
 scene.add(sunLight);
 scene.add(sunLight.target);
 
@@ -1210,7 +1277,27 @@ let isDragging = false;
 let lastMouse = { x: 0, y: 0 };
 let mouseDownPos = { x: 0, y: 0 };
 const raycaster = new THREE.Raycaster();
+const camRaycaster = new THREE.Raycaster();
+const camRayDir = new THREE.Vector3();
 let campusModelGroup = null;
+let camBlockMeshes = [];
+
+function resolveCameraSpringArm(target, desiredPos) {
+  if (!camBlockMeshes.length) return desiredPos;
+  camRayDir.subVectors(desiredPos, target);
+  const fullDist = camRayDir.length();
+  if (fullDist < 0.4) return desiredPos;
+  camRayDir.divideScalar(fullDist);
+  camRaycaster.set(target, camRayDir);
+  camRaycaster.near = 0.25;
+  camRaycaster.far = fullDist;
+  const hits = camRaycaster.intersectObjects(camBlockMeshes, false);
+  if (hits.length > 0 && hits[0].distance < fullDist) {
+    const safeDist = Math.max(0.85, hits[0].distance - 0.35);
+    return target.clone().addScaledVector(camRayDir, safeDist);
+  }
+  return desiredPos;
+}
 
 const MODE_HINTS = {
   '3p': [
@@ -1254,7 +1341,7 @@ function updateSkyUniforms(targetSky, w) {
 
 function updateShadowFrustum() {
   const isFly = (cameraMode === 'fly' || cameraMode === '1p_fly');
-  const d = (cameraMode === 'drone' || (isFly && player.z > 32)) ? 245 : 78;
+  const d = (cameraMode === 'drone' || (isFly && player.z > 32)) ? 245 : 58;
   sunLight.shadow.camera.left = -d;
   sunLight.shadow.camera.right = d;
   sunLight.shadow.camera.top = d;
@@ -1328,6 +1415,7 @@ function applyWeather(idx) {
   renderer.toneMappingExposure = w.exposure;
   bloomPass.strength = w.bloomStr;
   bloomPass.threshold = w.bloomThr;
+  aaaGradePass.uniforms.uWarmth.value = w.key === 'sunset' ? 1.35 : (w.key === 'night' || w.snow ? 0.25 : 1.0);
   snowPoints.visible = w.snow;
   nightLightsGroup.visible = w.night;
   updateShadowFrustum();
@@ -1437,7 +1525,7 @@ function setCameraMode(mode, silent = false) {
 function toggleQuality() {
   ultraQuality = !ultraQuality;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, ultraQuality ? 2 : 1.5));
-  const sz = ultraQuality ? 4096 : 2048;
+  const sz = ultraQuality ? 4096 : 3072;
   if (sunLight.shadow.mapSize.x !== sz) {
     sunLight.shadow.mapSize.set(sz, sz);
     if (sunLight.shadow.map) {
@@ -2165,6 +2253,7 @@ function syncViewportSize() {
   camera.updateProjectionMatrix();
   renderer.setSize(w, h);
   composer.setSize(w, h);
+  aaaGradePass.uniforms.uRes.value.set(w, h);
 }
 
 window.addEventListener('resize', syncViewportSize);
@@ -2627,6 +2716,10 @@ function animate(now) {
         camera.fov += (wantFov - camera.fov) * Math.min(1, dt * 5);
         camera.updateProjectionMatrix();
       }
+      // AAA tactile slipstream wind-mote sparkle burst when boost-flying!
+      if (speedFactor > 0.72 && Math.random() < dt * 10) {
+        spawnDustBurst(campusToThree(player.x, player.y, player.z + 0.9), 0.7, 0.5, 0.7, 4, true, 0.16);
+      }
       const target = new THREE.Vector3(p3.x, p3.y + 1.18, p3.z);
       const dist = camState.dist + camState.dynDist;
       const desiredPos = new THREE.Vector3(
@@ -2769,6 +2862,9 @@ function animate(now) {
         avatar.bodyGroup.position.y = Math.abs(Math.cos(player.animPhase)) * (isSprint ? 0.08 : 0.035);
         avatar.bodyGroup.rotation.x = isSprint ? -0.10 : -0.03;
       }
+      if (isSprint && Math.random() < dt * 9) {
+        spawnDustBurst(campusToThree(player.x, player.y, player.z + 0.08), 0.35, 0.15, 0.35, 3, false, 0.15);
+      }
       speedModeEl.textContent = isSprint ? '奔跑中' : '漫步中';
     } else {
       if (avatar.isVrmRig) {
@@ -2832,7 +2928,8 @@ function animate(now) {
         target.z + Math.cos(camState.yaw) * Math.cos(camState.pitch) * dist
       );
       if (desiredPos.y < p3.y + 0.55) desiredPos.y = p3.y + 0.55;
-      camera.position.lerp(desiredPos, Math.min(1, dt * 12));
+      const safeCamPos = resolveCameraSpringArm(target, desiredPos);
+      camera.position.lerp(safeCamPos, Math.min(1, dt * 14));
       camera.lookAt(target);
     }
     altBadgeEl.textContent = `高度 ${player.z.toFixed(1)}m`;
@@ -2886,8 +2983,10 @@ async function init() {
     campusModelGroup = gltf.scene;
 
     const noShadowPrefixes = ['ground_', 'sports_zone', 'Soccer_Pitch', 'Basketball_Court', 'Qingpu_SouthGate', 'Shengde_Pond', 'Sign_', 'Plaque_'];
+    camBlockMeshes = [];
     campusModelGroup.traverse((obj) => {
       if (obj.isMesh) {
+        if (obj.name.startsWith('bld_') && !obj.name.includes('bridge')) camBlockMeshes.push(obj);
         const skipCast = noShadowPrefixes.some((p) => obj.name.startsWith(p));
         obj.castShadow = !skipCast;
         obj.receiveShadow = !obj.name.startsWith('Sign_') && !obj.name.startsWith('Plaque_');
